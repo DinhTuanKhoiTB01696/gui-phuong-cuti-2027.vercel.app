@@ -2,41 +2,14 @@
 
 > ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤍 ❤️‍🔥 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 🫶 🫰 🤟 😍 😘 😻 💌
 
-Trang web chúc mừng Năm Mới 2027 dựng bằng **Pure Three.js + Custom GLSL Shaders + EffectComposer (`UnrealBloomPass`) + GSAP + React + Tailwind CSS**, tuân thủ chuẩn thiết kế tinh gọn `taste-skill`.
+Trang web chúc mừng Năm Mới 2027 dành tặng **Nguyễn Mỹ Phương**, live tại:
+https://gui-phuong-cuti-2027.vercel.app
 
 ---
 
-## ✨ Hệ thống đồ họa WebGL (`<WebGLStage />`)
-- **GPU Pixel-to-Portrait Particle Engine (`ShaderMaterial`):** 90.000 hạt (Desktop) / 42.000 hạt (Mobile) morph mượt qua GSAP từ chữ **2027 & thiên hà xoáy** → **Trái Tim 3D phồng thể tích** → **Chân dung 3D nổi khối theo độ sáng** đọc từ `public/art/phuong-particle-portrait.png`, tương tác đẩy hạt xoáy 3D theo chuột/ngón tay & kéo xoay `±25°`.
-- **Đàn bướm 3D phát sáng vỗ cánh (`InstancedMesh` + GLSL):** 48 chú bướm (36 trên mobile) bay xoáy thắp sáng `2027` và hội tụ xoay quanh chân dung ở Grand Finale.
-- **Pháo bông 3D Volumetric trên GPU:** Chrysanthemum / Willow / Ring / Heart 3D phát quang rực rỡ qua `UnrealBloomPass`, chạm trời raycast bắn pháo bông đúng tọa độ 3D.
-- **Cánh hoa anh đào & hoa hồng 3D (`InstancedMesh`) + Mặt hồ phản chiếu GLSL.**
-
----
-
-## 🎨 Tài nguyên trong `public/`
-
-### Nghệ thuật & Chân dung (`public/art/`)
-| Đường dẫn | Trạng thái | Vai trò |
-| :--- | :---: | :--- |
-| `public/art/card-bg-roses.jpg` | ✅ Có sẵn | Nền hoa hồng mặt trước Thiệp Sến |
-| `public/art/card-bg-fireworks.jpg` | ✅ Có sẵn | Dải hoa pháo hoa đầu thẻ Hồng Ân 2027 |
-| `public/art/sticker-chihuahua.png` | ✅ Có sẵn | Sticker tách nền góc dưới phải thiệp |
-| `public/art/sticker-kitten.png` | ✅ Có sẵn | Sticker tách nền góc dưới trái thiệp |
-| `public/art/phuong-particle-portrait.png` | ✅ Có sẵn | Chân dung 800×800 nền trong suốt cho Grand Finale 90.000 hạt pixel 3D |
-
-### Nhạc nền (`public/music/`)
-- `public/music/golden-hour.m4a` — **golden hour — JVKE** (AAC 128k, 44.1kHz, stereo, `+faststart`, phát trực tiếp qua `<audio>` chuẩn iOS/Android).
-
-### Ảnh Polaroid (`public/images/`)
-- `public/images/ny-01.jpg` — Ảnh Polaroid kỷ niệm Noel 2026 ở mặt sau `POST CARD` (tự hiển thị khung chờ pastel khi chưa thêm ảnh).
-
----
-
-## 🚀 Chạy local & Build
-
-```bash
-npm install
-npm run dev
-npm run build
-```
+## ✨ Trải nghiệm chính
+- **Mở đầu & Chuyển giao `2026 → 2027`:** Số `6` tan thành pháo hoa nhường chỗ cho `7` tạo `2027` màu vàng champagne ánh hồng dịu mắt, đồng thời **Vườn Hoa Hồng & Hoa Anh Đào** dọc đáy màn hình đồng loạt mọc lên nở rộ (chạm vào vườn hoa mọc thêm bông mới) và hiện **Phong Bì Hồng Pastel dán dấu sáp trái tim** mời mở thư.
+- **Sân khấu WebGL 3D dịu mắt (`Three.js + UnrealBloomPass` nhẹ):** `strength: 0.25`, `threshold: 0.90` chống chói trắng, 16–20 chú bướm pastel bay lượn ở rìa màn hình, pháo bông 3D volumetric & 200 cánh hoa rơi.
+- **Bức Thư Viết Tay `heartpost` Xoay 360°:** Giấy kem đục 100% `#FAF4E8` viền răng cưa lồng phong bì hồng, chữ viết tay **`Mali`** khớp khít đường kẻ ngang + tiêu đề & chữ ký **`Dancing Script`**, mặt sau xoay 360° là **Thiệp Sến Hoa Hồng** + sticker cún/mèo + thẻ nhạc mini Spotify (`golden hour — JVKE`).
+- **Hồng Ân 2027 & Chốt Kèo 2027:** Trích dẫn Lời Chúa Công giáo ngày 01/01 (`Ds 6,24-26` & `Gv 3,11`) kèm nút bắn 5 quả pháo hoa trái tim 3D, và thẻ **Chốt Kèo 2027** tương tác vui.
+- **Mở bất ngờ ánh sáng:** Hiển thị bức ảnh gốc sắc nét 100% của Phương ôm bó cẩm tú cầu hồng trong vầng hào quang hồng-champagne mềm mại, nghiêng nhẹ 3D theo chuột/ngón tay giữa trời pháo bông & vườn hoa nở rộ.

@@ -61,8 +61,8 @@ const VERTEX_SHADER = /* glsl */ `
       ? (0.45 + 0.55 * step(0.35, fract(uTime * 14.0 + position.x * 7.1 + position.y * 5.3)))
       : 1.0;
 
-    gl_PointSize = clamp(aSize * uPixelRatio * (11.0 / max(1.8, -mvPos.z)), 0.0, 32.0);
-    vColor = aColor * 1.48; // HDR intensity cho UnrealBloomPass
+    gl_PointSize = clamp(aSize * uPixelRatio * (10.5 / max(1.8, -mvPos.z)), 0.0, 26.0);
+    vColor = aColor * 1.18; // Dịu mắt, có sắc màu rõ dưới UnrealBloomPass threshold 0.90
     vAlpha = aAlpha * flicker;
   }
 `;
@@ -78,9 +78,9 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (d > 1.0) discard;
 
     // Tia sáng sắc tâm trắng + vầng lửa mềm mượt
-    float core = exp(-d * d * 7.0);
-    float glow = pow(1.0 - d, 2.2);
-    vec3 col = mix(vColor, vec3(1.55, 1.5, 1.52), core * 0.65);
+    float core = exp(-d * d * 7.5);
+    float glow = pow(1.0 - d, 2.3);
+    vec3 col = mix(vColor, vec3(1.18, 1.12, 1.14), core * 0.45);
 
     gl_FragColor = vec4(col, glow * vAlpha);
   }
