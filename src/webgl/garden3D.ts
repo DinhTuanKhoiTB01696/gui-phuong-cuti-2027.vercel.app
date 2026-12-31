@@ -1,51 +1,36 @@
 import * as THREE from 'three';
 
 const GOLDEN_ANGLE = 2.399963229728653; // 137.507764°
-const MAX_PLANTS = 45;
+const MAX_CLUSTERS = 30;
+
+interface FloretSpec {
+  localPos: THREE.Vector3;
+  localQuat: THREE.Quaternion;
+  targetScale: number;
+  waveDelay: number; // nở sóng từ dưới lên trên bên trong từng chùm cầu
+  instanceIndex: number;
+}
 
 interface LeafSpec {
-  t: number; // vị trí dọc thân cành [0..1]
-  side: 1 | -1;
-  yawOffset: number;
-  pitch: number;
-  scale: number;
+  localPos: THREE.Vector3;
+  localQuat: THREE.Quaternion;
+  targetScale: number;
   instanceIndex: number;
 }
 
-interface PetalSpec {
-  tier: 0 | 1 | 2;
-  angle: number;
-  radius: number;
-  yOffset: number;
-  closedTilt: number;
-  openTilt: number;
-  scaleX: number;
-  scaleY: number;
-  instanceIndex: number;
-}
-
-interface RosePlant {
-  rootGroup: THREE.Group;
-  stemMesh: THREE.Mesh<THREE.TubeGeometry, THREE.MeshStandardMaterial>;
-  totalStemIndices: number;
-  curve: THREE.CatmullRomCurve3;
+interface HydrangeaCluster {
   baseX: number;
   baseY: number;
   baseZ: number;
-  height: number;
-  headScale: number;
-  headTiltX: number;
-  headTiltZ: number;
-  growDelay: number;
-  growDuration: number;
+  radius: number;
+  startDelay: number;
   bloomDuration: number;
   age: number;
   swaySpeed: number;
   swayAmp: number;
   swayPhase: number;
-  calyxIndex: number;
+  florets: FloretSpec[];
   leaves: LeafSpec[];
-  petals: PetalSpec[];
 }
 
 interface FireflyAgent {
@@ -75,9 +60,9 @@ const FIREFLY_VERTEX = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPos;
 
-    float pulse = 0.45 + 0.55 * sin(uTime * 2.4 + aPhase);
+    float pulse = 0.45 + 0.55 * sin(uTime * 2.3 + aPhase);
     vGlow = pulse;
-    gl_PointSize = clamp(aSize * uPixelRatio * (11.0 / max(1.8, -mvPos.z)) * (0.8 + pulse * 0.35), 2.0, 22.0);
+    gl_PointSize = clamp(aSize * uPixelRatio * (10.5 / max(1.8, -mvPos.z)) * (0.82 + pulse * 0.32), 2.0, 20.0);
   }
 `;
 
@@ -91,7 +76,7 @@ const FIREFLY_FRAGMENT = /* glsl */ `
 
     float core = exp(-d * d * 7.5);
     float halo = pow(1.0 - d, 2.2);
-    // Vàng ấm #ffe08a nhân cường độ HDR 2.4 để bắt sáng lấp lánh qua UnrealBloomPass (threshold 1.05)
+    // Đom đóm vàng champagne HDR (#ffe08a * 2.4) bắt sáng lung linh qua UnrealBloomPass (threshold 1.05)
     vec3 col = vec3(1.0, 0.878, 0.541) * (2.4 * (0.65 + 0.55 * vGlow));
     col = mix(col, vec3(2.8, 2.65, 2.1), core * 0.45);
     gl_FragColor = vec4(col, halo * (0.55 + 0.45 * vGlow));
@@ -99,169 +84,127 @@ const FIREFLY_FRAGMENT = /* glsl */ `
 `;
 
 /**
- * Hình học cánh hoa hồng / mẫu đơn 3D uốn khum kiểu vỏ sò có mép cánh uốn cong mềm ra ngoài
- * + đổ màu vertex mượt từ tâm hồng đậm (#9d174d) → hồng phấn (#f472b6) → mép hồng kem (#fce7f3).
+ * Tạo geometry 1 bông hoa cẩm tú cầu con 4 cánh tròn mềm (Bezier oval/giọt nước, KHÔNG tam giác nhọn)
+ * + tích hợp sẵn hạt nhụy vàng kem ngọc trai ở chính giữa (KHÔNG có lỗ đen!) trong cùng 1 BufferGeometry.
  */
-function createCuppedPetalGeometry(): THREE.BufferGeometry {
-  const segU = 8;
-  const segV = 9;
+function createHydrangeaFloretGeometry(): THREE.BufferGeometry {
+  // 1 cánh tròn oval/giọt nước mềm bằng đường cong Bezier
+  const petalShape = new THREE.Shape();
+  petalShape.moveTo(0, 0.008);
+  petalShape.bezierCurveTo(0.056, 0.028, 0.072, 0.095, 0.036, 0.132);
+  petalShape.bezierCurveTo(0.015, 0.15, -0.015, 0.15, -0.036, 0.132);
+  petalShape.bezierCurveTo(-0.072, 0.095, -0.056, 0.028, 0, 0.008);
+
+  const singlePetal = new THREE.ShapeGeometry(petalShape, 7);
+  const spPos = singlePetal.getAttribute('position');
+  const spIdx = singlePetal.getIndex();
+
   const positions: number[] = [];
   const colors: number[] = [];
   const indices: number[] = [];
+  let vOffset = 0;
 
-  const cBase = new THREE.Color('#9d174d');
-  const cMid = new THREE.Color('#f472b6');
-  const cEdge = new THREE.Color('#fce7f3');
-  const tmp = new THREE.Color();
+  // Ghép 4 cánh tròn đều quanh tâm (0°, 90°, 180°, 270°) có độ uốn khum nhẹ tự nhiên
+  const petalAngles = [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5];
+  for (let p = 0; p < 4; p++) {
+    const ang = petalAngles[p];
+    const cs = Math.cos(ang);
+    const sn = Math.sin(ang);
+    const tiltZ = (p % 2 === 0 ? 1 : -1) * 0.004; // lệch nhẹ 2 cặp cánh không đè z-fighting
 
-  for (let iv = 0; iv <= segV; iv++) {
-    const v = iv / segV; // 0 = gốc gắn đài hoa, 1 = đỉnh mép cánh
-    const widthProfile = Math.pow(Math.sin(Math.pow(v, 0.7) * Math.PI), 0.74) * (0.82 + 0.34 * v);
-    const lipCurl = v > 0.62 ? Math.pow((v - 0.62) / 0.38, 2.0) * 0.145 : 0;
+    for (let i = 0; i < spPos.count; i++) {
+      const px = spPos.getX(i);
+      const py = spPos.getY(i);
+      // Độ uốn khum mềm hình đĩa hoa cẩm tú cầu thật (viền cong nhẹ lên trên +Z)
+      const r = Math.hypot(px, py);
+      const cupZ = r * r * 1.15 - (px * px) * 1.2 + tiltZ;
 
-    for (let iu = 0; iu <= segU; iu++) {
-      const u = (iu / segU) * 2 - 1; // -1..1
-      const x = u * 0.22 * widthProfile;
+      const rx = px * cs - py * sn;
+      const ry = px * sn + py * cs;
+      positions.push(rx, ry, cupZ);
 
-      // Mép trên hơi lượn sóng nhẹ hữu cơ (tránh khối cứng)
-      const organicLip = Math.cos(u * Math.PI * 0.5) * 0.032 * Math.pow(v, 1.8) - Math.abs(u) * 0.015 * v;
-      const y = v * 0.44 + organicLip;
+      // Chuyển sắc nhẹ ngay trên từng cánh: gốc hồng dịu hơn một chút → mép sáng trắng hồng trong trẻo
+      const edgeBright = Math.min(1, r / 0.145);
+      const shade = 0.86 + edgeBright * 0.14;
+      colors.push(shade, shade * (0.94 + edgeBright * 0.06), shade * (0.96 + edgeBright * 0.04));
+    }
 
-      // Lòng cánh khum sâu hình vỏ sò ôm tâm hoa (+Z) + mép trên uốn cong lật mềm ra ngoài (+Z)
-      const cup = (1 - u * u) * Math.sin(v * Math.PI) * 0.125;
-      const edgeFlare = u * u * v * 0.032;
-      const z = cup + lipCurl + edgeFlare;
-
-      positions.push(x, y, z);
-
-      // Gradient tuyến tính tự nhiên (giữ <= 0.92 để KHÔNG bao giờ cháy trắng dưới HDR Bloom)
-      const rimMix = Math.min(1, v * 0.85 + Math.abs(u) * 0.25);
-      if (rimMix < 0.52) {
-        tmp.copy(cBase).lerp(cMid, rimMix / 0.52);
-      } else {
-        tmp.copy(cMid).lerp(cEdge, (rimMix - 0.52) / 0.48);
+    if (spIdx) {
+      for (let i = 0; i < spIdx.count; i++) {
+        indices.push(spIdx.getX(i) + vOffset);
       }
-      // Giảm nhẹ độ sáng tổng thể để ánh đèn rim/key tôn khối cánh 3D rõ nét
-      colors.push(tmp.r * 0.88, tmp.g * 0.88, tmp.b * 0.88);
+    }
+    vOffset += spPos.count;
+  }
+  singlePetal.dispose();
+
+  // Tâm bông hoa: hạt nhụy vàng kem ngọc trai (#fff5d6) nổi nhẹ lên +Z — TUYỆT ĐỐI không có lỗ đen!
+  const pearlGeo = new THREE.SphereGeometry(0.024, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.65);
+  pearlGeo.rotateX(Math.PI * 0.5); // xoay đỉnh cầu hướng ra +Z
+  pearlGeo.translate(0, 0, 0.006);
+  const pPos = pearlGeo.getAttribute('position');
+  const pIdx = pearlGeo.getIndex();
+  const pearlCol = new THREE.Color('#fff5d6');
+
+  for (let i = 0; i < pPos.count; i++) {
+    positions.push(pPos.getX(i), pPos.getY(i), pPos.getZ(i));
+    colors.push(pearlCol.r, pearlCol.g, pearlCol.b);
+  }
+  if (pIdx) {
+    for (let i = 0; i < pIdx.count; i++) {
+      indices.push(pIdx.getX(i) + vOffset);
     }
   }
+  pearlGeo.dispose();
 
-  const row = segU + 1;
-  for (let iv = 0; iv < segV; iv++) {
-    for (let iu = 0; iu < segU; iu++) {
-      const a = iv * row + iu;
-      const b = a + 1;
-      const c = (iv + 1) * row + iu;
-      const d = c + 1;
-      indices.push(a, b, d, a, d, c);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
+  const merged = new THREE.BufferGeometry();
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  merged.setIndex(indices);
+  merged.computeVertexNormals();
+  return merged;
 }
 
 /**
- * Hình học lá 3D giọt nước có nếp gấp gân giữa & độ cong rủ tự nhiên,
- * màu xanh ngọc đêm có chiều sâu (#12352c → #266b52), tuyệt đối không xanh neon nhựa.
+ * Lá cẩm tú cầu bo tròn mềm (dáng oval rộng, đặt thấp phía sau mỗi chùm),
+ * màu xanh rêu đêm trầm (#14332a → #1f4d3d), tuyệt đối không xanh neon.
  */
-function createCurvedLeafGeometry(): THREE.BufferGeometry {
-  const segU = 6;
-  const segV = 8;
-  const positions: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
+function createHydrangeaLeafGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(0.18, 0.08, 0.24, 0.3, 0.12, 0.48);
+  shape.bezierCurveTo(0.05, 0.56, -0.05, 0.56, -0.12, 0.48);
+  shape.bezierCurveTo(-0.24, 0.3, -0.18, 0.08, 0, 0);
 
-  const cMidrib = new THREE.Color('#12352c');
-  const cBlade = new THREE.Color('#266b52');
+  const geo = new THREE.ShapeGeometry(shape, 8);
+  const pos = geo.getAttribute('position');
+  const colors: number[] = [];
+
+  const cBase = new THREE.Color('#14332a');
+  const cEdge = new THREE.Color('#1f4d3d');
   const tmp = new THREE.Color();
 
-  for (let iv = 0; iv <= segV; iv++) {
-    const v = iv / segV;
-    const widthProfile = Math.sin(Math.pow(v, 0.78) * Math.PI) * (1.0 - 0.14 * v);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const v = Math.min(1, y / 0.56);
+    // Độ cong rủ mềm & hơi khum dọc gân lá
+    const z = Math.abs(x) * 0.14 * Math.sin(v * Math.PI) - v * v * 0.12;
+    pos.setZ(i, z);
 
-    for (let iu = 0; iu <= segU; iu++) {
-      const u = (iu / segU) * 2 - 1;
-      const x = u * 0.165 * widthProfile;
-      const y = v * 0.52;
-      // Nếp gấp chữ V quanh gân lá giữa + độ cong rủ mềm dọc chiều dài
-      const vFold = Math.abs(u) * 0.042 * Math.sin(v * Math.PI);
-      const droop = -v * v * 0.145;
-      const z = vFold + droop;
-
-      positions.push(x, y, z);
-
-      const bladeMix = Math.min(1, Math.abs(u) * 0.65 + v * 0.45);
-      tmp.copy(cMidrib).lerp(cBlade, bladeMix);
-      colors.push(tmp.r, tmp.g, tmp.b);
-    }
+    const mixT = Math.min(1, Math.abs(x) * 2.6 + v * 0.48);
+    tmp.copy(cBase).lerp(cEdge, mixT);
+    colors.push(tmp.r, tmp.g, tmp.b);
   }
 
-  const row = segU + 1;
-  for (let iv = 0; iv < segV; iv++) {
-    for (let iu = 0; iu < segU; iu++) {
-      const a = iv * row + iu;
-      const b = a + 1;
-      const c = (iv + 1) * row + iu;
-      const d = c + 1;
-      indices.push(a, b, d, a, d, c);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
-
-/** Đài hoa hình chén nhỏ màu xanh ngọc trầm ôm lấy đáy bông hoa hồng */
-function createCalyxGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.CylinderGeometry(0.11, 0.036, 0.16, 7, 1, false);
-  geo.translate(0, 0.07, 0);
-  return geo;
-}
-
-/** Tạo TubeGeometry thon dần từ gốc lên cổ hoa cho thân cành 3D mềm mại */
-function createTaperedStemGeometry(curve: THREE.CatmullRomCurve3, baseRadius: number): THREE.TubeGeometry {
-  const tubularSegments = 14;
-  const radialSegments = 6;
-  const geo = new THREE.TubeGeometry(curve, tubularSegments, baseRadius, radialSegments, false);
-  const pos = geo.getAttribute('position');
-  const ringVerts = radialSegments + 1;
-  const center = new THREE.Vector3();
-  const v = new THREE.Vector3();
-
-  for (let i = 0; i <= tubularSegments; i++) {
-    const t = i / tubularSegments;
-    curve.getPointAt(t, center);
-    const scale = 1.22 - t * 0.56; // gốc dày chắc, ngọn thanh mảnh
-    for (let j = 0; j < ringVerts; j++) {
-      const idx = i * ringVerts + j;
-      v.fromBufferAttribute(pos, idx);
-      v.sub(center).multiplyScalar(scale).add(center);
-      pos.setXYZ(idx, v.x, v.y, v.z);
-    }
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
-
-const FLOWER_TINTS = [
-  new THREE.Color('#ffffff'), // hồng chuẩn từ vertex color (#9d174d → #f472b6 → #fce7f3)
-  new THREE.Color('#ffd6e8'), // mẫu đơn hồng phấn dịu
-  new THREE.Color('#ffe0cf'), // hồng kem champagne ấm
-  new THREE.Color('#f7c6e8'), // hồng tím pastel sang trọng
-];
 
 const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeOutBack = (t: number) => {
-  const c1 = 1.1;
+  const c1 = 1.25;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
 };
@@ -269,257 +212,233 @@ const easeOutBack = (t: number) => {
 export interface Garden3DSystem {
   group: THREE.Group;
   plantAtWorld: (worldX: number, worldZ: number) => boolean;
+  triggerBloomWave: () => void;
   setViewportAspect: (aspect: number) => void;
   update: (time: number, dt: number) => void;
   dispose: () => void;
 }
 
 /**
- * Vườn Hoa Hồng & Mẫu Đơn 3D thật xây dựng 100% trong Three.js:
- * - 28–36 cành hoa 3D cong mềm (TubeGeometry + CatmullRomCurve3) tự mọc vươn lên & đung đưa theo gió
- * - Đóa hoa 18–24 cánh uốn khum 3 tầng xếp theo góc vàng 137.5° nở rộ thật (`bloomProgress: 0 → 1`)
- * - Lá 3D uốn cong gân lá màu xanh ngọc đêm (#12352c → #266b52)
- * - Ánh sáng Rim Light vàng champagne ấm + PointLight hồng dịu dưới đáy chống cảm giác nhựa
- * - 60–80 đom đóm HDR (#ffe08a * 2.4) bay len lỏi giữa các cành hoa
- * - Tương tác chạm 30% đáy màn hình trồng thêm cành hoa hồng 3D nở ngay lập tức (tối đa 45 cành)
+ * Vườn Hoa Cẩm Tú Cầu Hồng Phấn 3D (Pink Hydrangea Garden) đồng bộ 100% với bó hoa trên tay Phương:
+ * - 16–22 chùm cầu cẩm tú cầu xốp mềm dọc mép đáy (hai góc cao ~18–22%, chính giữa trũng gọn ~7–10% không che UI)
+ * - Mỗi chùm gom 56–70 bông 4 cánh bo tròn mềm có nhụy vàng kem ngọc trai (InstancedMesh 1 draw call siêu mượt)
+ * - Chuyển sắc tự nhiên: đỉnh trắng hồng kem (#fff1f6) & hồng pastel (#ffd1e6) → thân #ff9ec7 → đáy #e879a9
+ * - Lá cẩm tú cầu bo tròn màu xanh rêu đêm trầm (#14332a → #1f4d3d) & 52–68 đom đóm HDR (#ffe08a * 2.4)
  */
 export function createGarden3DSystem(isMobile: boolean): Garden3DSystem {
   const group = new THREE.Group();
-  const petalsPerFlower = isMobile ? 18 : 22;
-  const leavesPerPlant = 4;
-  const initialCount = isMobile ? 28 : 34;
+  const floretsPerCluster = isMobile ? 58 : 70;
+  const leavesPerCluster = 4;
+  const initialClusters = isMobile ? 16 : 20;
 
-  // ───────── HỆ ÁNH SÁNG RIÊNG CHO VƯỜN HOA 3D (CHỈ ẢNH HƯỞNG MeshStandardMaterial, KHÔNG CHÓI ẢNH PHƯƠNG) ─────────
-  const hemiLight = new THREE.HemisphereLight('#5c2c66', '#100516', 0.95);
+  // ───────── ÁNH SÁNG MỀM RIÊNG CHO VƯỜN CẨM TÚ CẦU (CHỈ ẢNH HƯỞNG MeshStandardMaterial) ─────────
+  const hemiLight = new THREE.HemisphereLight('#ffe6f2', '#1b0a24', 1.15);
   group.add(hemiLight);
 
-  // DirectionalLight vàng champagne ấm chiếu từ trên-sau tạo viền sáng cánh hoa (rim light)
-  const rimLight = new THREE.DirectionalLight('#ffdfb0', 2.8);
-  rimLight.position.set(3.8, 6.2, -5.2);
-  group.add(rimLight);
+  // Ánh sáng ấm chiếu dịu từ trên-trước để các khối cầu hoa bồng bềnh nổi khối, KHÔNG bóng nhựa gắt
+  const warmDir = new THREE.DirectionalLight('#fff1dc', 1.35);
+  warmDir.position.set(2.5, 5.8, 4.2);
+  group.add(warmDir);
 
-  // Key light dịu phía trước-trái tôn rõ chiều sâu 3 tầng cánh
-  const keyLight = new THREE.DirectionalLight('#f8c4df', 1.15);
-  keyLight.position.set(-4.2, 3.2, 4.5);
-  group.add(keyLight);
+  // Rim light nhẹ phía sau tạo quầng viền mềm giữa các cụm hoa
+  const backRim = new THREE.DirectionalLight('#ffd1e6', 0.72);
+  backRim.position.set(-3.2, 3.6, -4.8);
+  group.add(backRim);
 
-  // PointLight hồng dịu từ phía dưới hắt nhẹ lên lòng cánh hoa & lá
-  const underLight = new THREE.PointLight('#ff7ca8', 3.4, 16, 1.3);
-  underLight.position.set(0, -1.7, 3.4);
-  group.add(underLight);
-
-  // ───────── SHARED GEOMETRIES & INSTANCED MESHES (TỐI ƯU 60FPS) ─────────
-  const petalGeo = createCuppedPetalGeometry();
-  const petalMat = new THREE.MeshStandardMaterial({
+  // ───────── INSTANCED MESHES (SIÊU MƯỢT 60FPS) ─────────
+  const floretGeo = createHydrangeaFloretGeometry();
+  const floretMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.48,
-    metalness: 0.04,
+    roughness: 0.74, // bề mặt cánh hoa lì mịn mềm mại, tuyệt đối không bóng nhựa
+    metalness: 0.0,
     side: THREE.DoubleSide,
   });
-  const maxPetals = MAX_PLANTS * petalsPerFlower;
-  const petalMesh = new THREE.InstancedMesh(petalGeo, petalMat, maxPetals);
-  petalMesh.frustumCulled = false;
-  petalMesh.renderOrder = 3;
+  const maxFlorets = MAX_CLUSTERS * floretsPerCluster;
+  const floretMesh = new THREE.InstancedMesh(floretGeo, floretMat, maxFlorets);
+  floretMesh.frustumCulled = false;
+  floretMesh.renderOrder = 3;
 
-  const leafGeo = createCurvedLeafGeometry();
+  const leafGeo = createHydrangeaLeafGeometry();
   const leafMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.56,
-    metalness: 0.06,
+    roughness: 0.78,
+    metalness: 0.02,
     side: THREE.DoubleSide,
   });
-  const maxLeaves = MAX_PLANTS * leavesPerPlant;
+  const maxLeaves = MAX_CLUSTERS * leavesPerCluster;
   const leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, maxLeaves);
   leafMesh.frustumCulled = false;
   leafMesh.renderOrder = 2;
 
-  const calyxGeo = createCalyxGeometry();
-  const calyxMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#163f33'),
-    roughness: 0.62,
-    metalness: 0.05,
-  });
-  const calyxMesh = new THREE.InstancedMesh(calyxGeo, calyxMat, MAX_PLANTS);
-  calyxMesh.frustumCulled = false;
-  calyxMesh.renderOrder = 2;
-
-  const stemMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#184235'),
-    roughness: 0.65,
-    metalness: 0.04,
-  });
-
-  // Ẩn toàn bộ instance trống ban đầu bằng scale 0
   const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < maxPetals; i++) {
-    petalMesh.setMatrixAt(i, zeroMat);
-    petalMesh.setColorAt(i, FLOWER_TINTS[0]);
+  const initCol = new THREE.Color('#ffd1e6');
+  for (let i = 0; i < maxFlorets; i++) {
+    floretMesh.setMatrixAt(i, zeroMat);
+    floretMesh.setColorAt(i, initCol);
   }
-  for (let i = 0; i < maxLeaves; i++) leafMesh.setMatrixAt(i, zeroMat);
-  for (let i = 0; i < MAX_PLANTS; i++) calyxMesh.setMatrixAt(i, zeroMat);
-  petalMesh.instanceMatrix.needsUpdate = true;
-  if (petalMesh.instanceColor) petalMesh.instanceColor.needsUpdate = true;
+  for (let i = 0; i < maxLeaves; i++) {
+    leafMesh.setMatrixAt(i, zeroMat);
+  }
+  floretMesh.instanceMatrix.needsUpdate = true;
+  if (floretMesh.instanceColor) floretMesh.instanceColor.needsUpdate = true;
   leafMesh.instanceMatrix.needsUpdate = true;
-  calyxMesh.instanceMatrix.needsUpdate = true;
 
-  group.add(petalMesh, leafMesh, calyxMesh);
+  group.add(leafMesh, floretMesh);
 
-  // ───────── QUẢN LÝ CÁC CÀNH HOA 3D ─────────
-  const plants: RosePlant[] = [];
-  const stemGeos: THREE.TubeGeometry[] = [];
-  let nextPetalSlot = 0;
+  // ───────── BẢNG MÀU CẨM TÚ CẦU ĐỒNG BỘ 100% BÓ HOA TRÊN TAY PHƯƠNG ─────────
+  const colCreamWhite = new THREE.Color('#fff1f6');
+  const colPastelPink = new THREE.Color('#ffd1e6');
+  const colHydrangea = new THREE.Color('#ff9ec7');
+  const colDustyPeach = new THREE.Color('#e879a9');
+  const tmpColor = new THREE.Color();
+
+  const clusters: HydrangeaCluster[] = [];
+  let nextFloretSlot = 0;
   let nextLeafSlot = 0;
 
-  let seed = 20270519;
+  let seed = 20270214;
   const rng = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  const spawnPlant = (
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  const tmpNormal = new THREE.Vector3();
+  const tmpRoll = new THREE.Quaternion();
+  const tmpEuler = new THREE.Euler();
+
+  const spawnCluster = (
     baseX: number,
+    baseY: number,
     baseZ: number,
-    height: number,
-    growDelay: number,
-    headScale: number,
-    tintIdx: number,
+    radius: number,
+    startDelay: number,
   ): boolean => {
-    if (plants.length >= MAX_PLANTS) return false;
-    const plantIdx = plants.length;
-    const baseY = -2.92 - Math.max(0, -baseZ) * 0.26;
+    if (clusters.length >= MAX_CLUSTERS) return false;
 
-    // Đường cong CatmullRomCurve3 uốn mềm ra rìa & hơi ngả về camera
-    const leanDir = baseX >= 0 ? -1 : 1;
-    const leanX = leanDir * (0.12 + rng() * 0.34) + (rng() - 0.5) * 0.25;
-    const midBendX = (rng() - 0.5) * 0.42;
-    const leanZ = 0.08 + rng() * 0.24;
+    const florets: FloretSpec[] = [];
+    // Phân bố 58–70 bông 4 cánh theo lưới Fibonacci trên nửa cầu phồng xốp hướng hơi về camera
+    for (let i = 0; i < floretsPerCluster; i++) {
+      const slot = nextFloretSlot++;
+      const frac = (i + 0.5) / floretsPerCluster; // 0 = đỉnh chùm, 1 = rìa dưới chùm
+      // Nửa cầu phồng ~118° để tạo khối cầu mây hoa tròn xốp đầy đặn
+      const cosPhi = 1 - frac * 1.38;
+      const clampedCos = Math.max(-0.38, Math.min(1, cosPhi));
+      const sinPhi = Math.sqrt(Math.max(0, 1 - clampedCos * clampedCos));
+      const theta = i * GOLDEN_ANGLE + (rng() - 0.5) * 0.22;
 
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0, 0),
-      new THREE.Vector3(midBendX * 0.55, height * 0.34, leanZ * 0.32),
-      new THREE.Vector3(midBendX * 0.35 + leanX * 0.62, height * 0.7, leanZ * 0.72),
-      new THREE.Vector3(leanX, height, leanZ),
-    ]);
+      // Xốp nhẹ bán kính ±9% cho dáng cầu hoa tự nhiên như bó thật
+      const r = radius * (0.91 + rng() * 0.18);
+      const lx = Math.cos(theta) * sinPhi * r;
+      const ly = clampedCos * r * 0.88; // hơi dẹt xốp kiểu chùm cẩm tú cầu tự nhiên
+      const lz = Math.sin(theta) * sinPhi * r * 0.92 + 0.04 * radius;
 
-    const stemGeo = createTaperedStemGeometry(curve, 0.025 + headScale * 0.01);
-    stemGeos.push(stemGeo);
-    const totalStemIndices = stemGeo.index ? stemGeo.index.count : 0;
-    stemGeo.setDrawRange(0, 0);
+      // Hướng bông hoa xoay tự nhiên ra ngoài theo pháp tuyến cầu + hơi nghiêng dịu về phía người xem
+      tmpNormal.set(lx, ly + 0.08 * radius, lz + 0.22 * radius).normalize();
+      const quat = new THREE.Quaternion().setFromUnitVectors(zAxis, tmpNormal);
+      tmpRoll.setFromAxisAngle(zAxis, rng() * Math.PI * 2);
+      quat.multiply(tmpRoll);
 
-    const stemMesh = new THREE.Mesh(stemGeo, stemMat);
-    stemMesh.renderOrder = 2;
+      // Chuyển sắc mượt theo độ cao trong chùm: đỉnh #fff1f6 & #ffd1e6 → thân #ff9ec7 → đáy #e879a9
+      const ny = (clampedCos + 0.38) / 1.38; // 0 ở đáy, 1 ở đỉnh
+      const jitter = (rng() - 0.5) * 0.16;
+      const shadeT = Math.max(0, Math.min(1, ny + jitter));
+      if (shadeT > 0.72) {
+        tmpColor.copy(colPastelPink).lerp(colCreamWhite, (shadeT - 0.72) / 0.28);
+      } else if (shadeT > 0.34) {
+        tmpColor.copy(colHydrangea).lerp(colPastelPink, (shadeT - 0.34) / 0.38);
+      } else {
+        tmpColor.copy(colDustyPeach).lerp(colHydrangea, shadeT / 0.34);
+      }
+      // Giữ tuyến tính êm <= 0.88 để tuyệt đối không chói lóa dưới HDR Selective Bloom (threshold 1.05)
+      tmpColor.multiplyScalar(0.84 + ny * 0.08);
+      floretMesh.setColorAt(slot, tmpColor);
 
-    const rootGroup = new THREE.Group();
-    rootGroup.position.set(baseX, baseY, baseZ);
-    rootGroup.add(stemMesh);
-    group.add(rootGroup);
+      // Sóng nở từ đáy (ny=0) lên đỉnh chùm (ny=1)
+      const waveDelay = ny * 0.45 + rng() * 0.12;
+      const targetScale = (0.78 + rng() * 0.34) * (0.75 + radius * 0.65);
 
-    // 4 lá 3D xen kẽ hai bên thân cành
+      florets.push({
+        localPos: new THREE.Vector3(lx, ly, lz),
+        localQuat: quat,
+        targetScale,
+        waveDelay,
+        instanceIndex: slot,
+      });
+    }
+    if (floretMesh.instanceColor) floretMesh.instanceColor.needsUpdate = true;
+
+    // 4 lá cẩm tú cầu bo tròn màu xanh rêu đêm trầm đặt thấp phía sau/dưới chân mỗi chùm
     const leaves: LeafSpec[] = [];
-    for (let li = 0; li < leavesPerPlant; li++) {
+    for (let li = 0; li < leavesPerCluster; li++) {
       const slot = nextLeafSlot++;
+      const angle = (li / leavesPerCluster) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+      const dist = radius * (0.72 + rng() * 0.22);
+      const lx = Math.cos(angle) * dist;
+      const ly = -radius * (0.28 + rng() * 0.16);
+      const lz = Math.sin(angle) * dist * 0.55 - 0.16;
+
+      tmpEuler.set(0.58 + rng() * 0.28, -angle + Math.PI * 0.5, (rng() - 0.5) * 0.32);
+      const lq = new THREE.Quaternion().setFromEuler(tmpEuler);
+
       leaves.push({
-        t: 0.24 + li * 0.17 + (rng() - 0.5) * 0.04,
-        side: li % 2 === 0 ? 1 : -1,
-        yawOffset: (rng() - 0.5) * 0.65,
-        pitch: 0.62 + rng() * 0.32,
-        scale: (0.72 + rng() * 0.42) * (0.85 + headScale * 0.22),
+        localPos: new THREE.Vector3(lx, ly, lz),
+        localQuat: lq,
+        targetScale: (0.72 + rng() * 0.34) * (0.72 + radius * 0.72),
         instanceIndex: slot,
       });
     }
 
-    // 18–22 cánh hoa xếp 3 tầng đồng tâm theo góc vàng 137.5°
-    const petals: PetalSpec[] = [];
-    const tint = FLOWER_TINTS[tintIdx % FLOWER_TINTS.length];
-    const t1End = Math.floor(petalsPerFlower * 0.28);
-    const t2End = Math.floor(petalsPerFlower * 0.64);
-
-    for (let pi = 0; pi < petalsPerFlower; pi++) {
-      const slot = nextPetalSlot++;
-      const tier: 0 | 1 | 2 = pi < t1End ? 0 : pi < t2End ? 1 : 2;
-      const frac = pi / Math.max(1, petalsPerFlower - 1);
-      const radius = tier === 0 ? 0.025 + frac * 0.08 : tier === 1 ? 0.065 + frac * 0.08 : 0.105 + frac * 0.095;
-      const closedTilt = tier === 0 ? 0.14 : tier === 1 ? 0.22 : 0.32;
-      const openTilt =
-        tier === 0
-          ? 0.34 + rng() * 0.12
-          : tier === 1
-            ? 0.78 + rng() * 0.18
-            : 1.18 + rng() * 0.22;
-
-      const sBase = tier === 0 ? 0.62 : tier === 1 ? 0.88 : 1.08;
-      petals.push({
-        tier,
-        angle: pi * GOLDEN_ANGLE,
-        radius,
-        yOffset: tier === 0 ? 0.055 : tier === 1 ? 0.032 : 0.012,
-        closedTilt,
-        openTilt,
-        scaleX: sBase * (0.92 + rng() * 0.18),
-        scaleY: sBase * (0.92 + rng() * 0.16),
-        instanceIndex: slot,
-      });
-      petalMesh.setColorAt(slot, tint);
-    }
-    if (petalMesh.instanceColor) petalMesh.instanceColor.needsUpdate = true;
-
-    plants.push({
-      rootGroup,
-      stemMesh,
-      totalStemIndices,
-      curve,
+    clusters.push({
       baseX,
       baseY,
       baseZ,
-      height,
-      headScale,
-      // Hơi nghiêng mặt bông hoa hướng dịu về phía camera để khoe trọn 3 tầng cánh 3D
-      headTiltX: 0.38 + rng() * 0.24,
-      headTiltZ: -leanDir * (0.06 + rng() * 0.16),
-      growDelay,
-      growDuration: 1.35 + rng() * 0.65,
-      bloomDuration: 1.95 + rng() * 0.9,
+      radius,
+      startDelay,
+      bloomDuration: 1.55 + rng() * 0.65,
       age: 0,
-      swaySpeed: 0.75 + rng() * 0.55,
-      swayAmp: 0.032 + rng() * 0.032,
+      swaySpeed: 0.68 + rng() * 0.42,
+      swayAmp: 0.024 + rng() * 0.02,
       swayPhase: rng() * Math.PI * 2,
-      calyxIndex: plantIdx,
+      florets,
       leaves,
-      petals,
     });
 
     return true;
   };
 
-  // Bố cục vòm tự nhiên: cao rực rỡ hai bên trái/phải, trũng thấp ở giữa để ôm khung hình mà KHÔNG che mặt Phương
-  const halfSpanX = isMobile ? 3.55 : 6.15;
-  for (let i = 0; i < initialCount; i++) {
-    const u = (i + 0.5) / initialCount; // 0..1
-    const baseX = (u * 2 - 1) * halfSpanX + (rng() - 0.5) * 0.34;
+  // ───────── BỐ CỤC VÒM MỎNG THANH THOÁT: 2 GÓC ~18–22% CHIỀU CAO, GIỮA TRŨNG GỌN ~7–10% ─────────
+  const halfSpanX = isMobile ? 3.25 : 6.05;
+  for (let i = 0; i < initialClusters; i++) {
+    const u = (i + 0.5) / initialClusters;
+    const baseX = (u * 2 - 1) * halfSpanX + (rng() - 0.5) * 0.28;
     const edgeFactor = Math.min(1, Math.abs(baseX) / halfSpanX); // 0 ở giữa, 1 ở hai góc
-    const depthLayer = i % 3; // 0 = gần, 1 = trung, 2 = xa
-    const baseZ = depthLayer === 0 ? 1.05 + rng() * 0.7 : depthLayer === 1 ? -0.35 + rng() * 0.9 : -1.85 + rng() * 0.85;
+    const row = i % 2; // 0 = hàng trước, 1 = hàng sau sâu hơn 1 chút tạo chiều sâu 3D
+    const baseZ = row === 0 ? 0.55 + rng() * 0.65 : -0.75 + rng() * 0.75;
 
-    // Hai bên rìa vươn cao 1.9–3.15 ôm khung hình, chính giữa trũng thấp 0.95–1.45 rõ đẹp mà KHÔNG che mặt Phương
-    const height = 0.95 + Math.pow(edgeFactor, 1.32) * 1.95 + (rng() - 0.5) * 0.32 + (depthLayer === 2 ? 0.32 : 0);
-    const headScale = 1.05 + edgeFactor * 0.44 + (rng() - 0.5) * 0.24;
-    const delay = (1 - edgeFactor) * 0.55 + rng() * 0.95;
-    spawnPlant(baseX, baseZ, height, delay, headScale, Math.floor(rng() * FLOWER_TINTS.length));
+    // Kích cỡ lớn/nhỏ xen kẽ: giữa gọn 0.34–0.42, hai rìa đầy đặn 0.46–0.62
+    const radius = 0.34 + Math.pow(edgeFactor, 1.25) * 0.24 + (rng() - 0.5) * 0.08;
+    // Độ cao chuẩn thanh thoát: giữa thấp xuống (-2.82..-2.62), hai góc nâng duyên dáng (-2.15..-1.72)
+    const archLift = Math.pow(edgeFactor, 1.75) * 0.96;
+    const baseY = -2.84 + archLift + (row === 1 ? 0.14 : -0.06) + (rng() - 0.5) * 0.12;
+
+    const delay = (1 - edgeFactor) * 0.35 + rng() * 0.85;
+    spawnCluster(baseX, baseY, baseZ, radius, delay);
   }
 
-  // ───────── 60–80 HẠT ĐOM ĐÓM 3D HDR (#ffe08a * 2.4) BAY LEN LỎI TRONG VƯỜN HOA ─────────
-  const fireflyCount = isMobile ? 64 : 80;
+  // ───────── 52–68 ĐOM ĐÓM VÀNG CHAMPAGNE HDR BAY LỮNG LỜ TRÊN CỤM CẨM TÚ CẦU ─────────
+  const fireflyCount = isMobile ? 52 : 68;
   const ffPositions = new Float32Array(fireflyCount * 3);
   const ffSizes = new Float32Array(fireflyCount);
   const ffPhases = new Float32Array(fireflyCount);
   const fireflies: FireflyAgent[] = [];
 
   for (let i = 0; i < fireflyCount; i++) {
-    const bx = (rng() * 2 - 1) * (halfSpanX + 0.5);
-    const edge = Math.min(1, Math.abs(bx) / (halfSpanX + 0.5));
-    const by = -2.65 + rng() * (1.2 + edge * 2.1);
-    const bz = -2.2 + rng() * 4.2;
-    const sz = 2.6 + rng() * 2.8;
+    const bx = (rng() * 2 - 1) * (halfSpanX + 0.4);
+    const edge = Math.min(1, Math.abs(bx) / (halfSpanX + 0.4));
+    const by = -2.55 + Math.pow(edge, 1.5) * 0.95 + rng() * (0.75 + edge * 0.7);
+    const bz = -1.4 + rng() * 2.8;
+    const sz = 2.4 + rng() * 2.4;
     const ph = rng() * Math.PI * 2;
     ffSizes[i] = sz;
     ffPhases[i] = ph;
@@ -530,12 +449,12 @@ export function createGarden3DSystem(isMobile: boolean): Garden3DSystem {
       baseX: bx,
       baseY: by,
       baseZ: bz,
-      ampX: 0.25 + rng() * 0.55,
-      ampY: 0.2 + rng() * 0.45,
-      ampZ: 0.2 + rng() * 0.5,
-      speedX: 0.35 + rng() * 0.45,
-      speedY: 0.45 + rng() * 0.55,
-      speedZ: 0.3 + rng() * 0.4,
+      ampX: 0.22 + rng() * 0.48,
+      ampY: 0.16 + rng() * 0.38,
+      ampZ: 0.18 + rng() * 0.42,
+      speedX: 0.32 + rng() * 0.4,
+      speedY: 0.42 + rng() * 0.5,
+      speedZ: 0.28 + rng() * 0.36,
       phase: ph,
       size: sz,
     });
@@ -564,49 +483,46 @@ export function createGarden3DSystem(isMobile: boolean): Garden3DSystem {
   fireflyPoints.renderOrder = 4;
   group.add(fireflyPoints);
 
-  // ───────── SCRATCH MATH OBJECTS (ZERO GC ALLOCATION MỖI FRAME) ─────────
-  const upVec = new THREE.Vector3(0, 1, 0);
-  const ptLocal = new THREE.Vector3();
-  const tanLocal = new THREE.Vector3();
-  const stemQuat = new THREE.Quaternion();
-  const rootMatrix = new THREE.Matrix4();
-  const headMatrix = new THREE.Matrix4();
-  const headQuat = new THREE.Quaternion();
-  const headEuler = new THREE.Euler();
-  const headScaleVec = new THREE.Vector3();
+  // ───────── SCRATCH MATH OBJECTS (ZERO GC ALLOCATIONS) ─────────
+  const clusterPos = new THREE.Vector3();
+  const clusterQuat = new THREE.Quaternion();
+  const clusterEuler = new THREE.Euler();
+  const clusterScale = new THREE.Vector3(1, 1, 1);
+  const clusterMat = new THREE.Matrix4();
   const localMat = new THREE.Matrix4();
   const worldMat = new THREE.Matrix4();
-  const partQuat = new THREE.Quaternion();
-  const partEuler = new THREE.Euler();
-  const partPos = new THREE.Vector3();
   const partScale = new THREE.Vector3();
-  const rotZ = new THREE.Quaternion();
-  const rotX = new THREE.Quaternion();
-  const xAxis = new THREE.Vector3(1, 0, 0);
-  const yAxis = new THREE.Vector3(0, 1, 0);
-  const zAxis = new THREE.Vector3(0, 0, 1);
 
+  /** Trồng thêm 1 chùm cẩm tú cầu hồng phấn nở bung ngay tại điểm chạm ở vùng đáy */
   const plantAtWorld = (worldX: number, worldZ: number): boolean => {
-    if (plants.length >= MAX_PLANTS) return false;
-    const clampedX = THREE.MathUtils.clamp(worldX, -6.2, 6.2);
-    const clampedZ = THREE.MathUtils.clamp(worldZ + (rng() - 0.5) * 1.1, -1.5, 1.75);
+    if (clusters.length >= MAX_CLUSTERS) return false;
+    const clampedX = THREE.MathUtils.clamp(worldX, -6.0, 6.0);
+    const clampedZ = THREE.MathUtils.clamp(worldZ + (rng() - 0.5) * 0.9, -1.0, 1.35);
     const edge = Math.min(1, Math.abs(clampedX) / halfSpanX);
-    const height = 1.15 + edge * 1.35 + rng() * 0.45;
-    const headScale = 1.15 + rng() * 0.32;
-    return spawnPlant(clampedX, clampedZ, height, 0, headScale, Math.floor(rng() * FLOWER_TINTS.length));
+    const radius = 0.36 + edge * 0.22 + rng() * 0.08;
+    const baseY = -2.76 + Math.pow(edge, 1.65) * 0.88 + (rng() - 0.5) * 0.12;
+    return spawnCluster(clampedX, baseY, clampedZ, radius, 0);
+  };
+
+  /** Nhịp nở sóng nhẹ khi chuyển sang 2027 */
+  const triggerBloomWave = () => {
+    for (let i = 0; i < clusters.length; i++) {
+      clusters[i].age = Math.min(clusters[i].age, clusters[i].startDelay + 0.15);
+    }
   };
 
   const setViewportAspect = (aspect: number) => {
-    // Co giãn chiều ngang mượt theo màn hình dọc mobile vs ngang desktop
     const sx = aspect < 0.85 ? 0.72 : aspect < 1.25 ? 0.88 : 1.0;
     group.scale.x = sx;
+    // Trên mobile dọc hạ nhẹ toàn bộ dải hoa bám sát mép đáy khung nhìn dài
+    group.position.y = aspect < 0.85 ? -0.58 : 0.0;
     ffMat.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
   };
 
   const update = (time: number, dt: number) => {
     ffMat.uniforms.uTime.value = time;
 
-    // 1) Cập nhật đom đóm 3D bay len trong vườn hoa
+    // 1) Đom đóm bay lững lờ phía trên cụm cẩm tú cầu
     for (let i = 0; i < fireflyCount; i++) {
       const f = fireflies[i];
       const i3 = i * 3;
@@ -616,131 +532,65 @@ export function createGarden3DSystem(isMobile: boolean): Garden3DSystem {
     }
     ffPosAttr.needsUpdate = true;
 
-    // Ánh sáng dưới vườn hoa thở dịu nhẹ
-    underLight.intensity = 3.2 + Math.sin(time * 0.9) * 0.35;
+    // 2) Cập nhật sóng nở hoa & đung đưa siêu nhẹ theo gió cho từng chùm cẩm tú cầu
+    for (let i = 0; i < clusters.length; i++) {
+      const c = clusters[i];
+      c.age += dt;
+      const elapsedCluster = c.age - c.startDelay;
+      if (elapsedCluster <= 0) continue;
 
-    // 2) Cập nhật mọc thân cành, gió đung đưa, lá unfurl & 3 tầng cánh hoa nở bung 3D
-    const radialStep = 6 * 6; // radialSegments(6) * 6 indices per quad ring
-    for (let i = 0; i < plants.length; i++) {
-      const p = plants[i];
-      p.age += dt;
+      const swayZ = Math.sin(time * c.swaySpeed + c.swayPhase + c.baseX * 0.35) * c.swayAmp;
+      const swayX = Math.cos(time * c.swaySpeed * 0.78 + c.swayPhase) * c.swayAmp * 0.65;
+      const bobY = Math.sin(time * c.swaySpeed * 1.15 + c.swayPhase) * 0.018;
 
-      const rawGrow = (p.age - p.growDelay) / p.growDuration;
-      if (rawGrow <= 0) continue;
+      clusterPos.set(c.baseX, c.baseY + bobY, c.baseZ);
+      clusterEuler.set(swayX, 0, swayZ);
+      clusterQuat.setFromEuler(clusterEuler);
+      clusterMat.compose(clusterPos, clusterQuat, clusterScale);
 
-      const grow = easeOutCubic(Math.min(1, rawGrow));
-      const bloomStart = p.growDelay + p.growDuration * 0.68;
-      const rawBloom = Math.max(0, Math.min(1, (p.age - bloomStart) / p.bloomDuration));
-      const bloom = easeOutCubic(rawBloom);
-
-      // Gió đung đưa theo chiều cao cành (xoay quanh gốc đất nên biên độ tự nhiên tỷ lệ theo độ cao)
-      const swayZ =
-        Math.sin(time * p.swaySpeed + p.swayPhase + p.baseX * 0.4) * p.swayAmp * (0.45 + grow * 0.55) +
-        Math.sin(time * p.swaySpeed * 2.1 + p.swayPhase) * p.swayAmp * 0.22;
-      const swayX = Math.cos(time * p.swaySpeed * 0.82 + p.swayPhase) * p.swayAmp * 0.55;
-
-      p.rootGroup.rotation.set(swayX, 0, swayZ);
-      p.rootGroup.updateMatrix();
-      rootMatrix.copy(p.rootGroup.matrix);
-
-      // Mọc dần ống TubeGeometry dọc theo đường cong CatmullRomCurve3
-      const drawCount = Math.min(
-        p.totalStemIndices,
-        Math.floor((p.totalStemIndices * grow) / radialStep) * radialStep + radialStep,
-      );
-      p.stemMesh.geometry.setDrawRange(0, Math.min(p.totalStemIndices, drawCount));
-
-      // Cập nhật các lá 3D dọc theo thân cành
-      for (let li = 0; li < p.leaves.length; li++) {
-        const lf = p.leaves[li];
-        const leafProg = Math.max(0, Math.min(1, (grow - lf.t) / 0.24));
-        if (leafProg <= 0.001) {
-          leafMesh.setMatrixAt(lf.instanceIndex, zeroMat);
-          continue;
-        }
-        const s = easeOutBack(leafProg) * lf.scale;
-        p.curve.getPointAt(lf.t, ptLocal);
-        p.curve.getTangentAt(lf.t, tanLocal).normalize();
-        stemQuat.setFromUnitVectors(upVec, tanLocal);
-
-        const leafFlutter = Math.sin(time * (p.swaySpeed * 1.9) + p.swayPhase + li * 1.7) * 0.06;
-        partEuler.set(lf.pitch + leafFlutter, lf.side * 1.25 + lf.yawOffset, lf.side * 0.35);
-        partQuat.copy(stemQuat).multiply(rotZ.setFromEuler(partEuler));
+      // Lá cẩm tú cầu xòe ra trước làm nền đỡ chùm hoa
+      const leafRaw = Math.min(1, elapsedCluster / 0.75);
+      const leafEase = easeOutCubic(leafRaw);
+      for (let li = 0; li < c.leaves.length; li++) {
+        const lf = c.leaves[li];
+        const s = lf.targetScale * leafEase;
         partScale.set(s, s, s);
-        localMat.compose(ptLocal, partQuat, partScale);
-        worldMat.multiplyMatrices(rootMatrix, localMat);
+        localMat.compose(lf.localPos, lf.localQuat, partScale);
+        worldMat.multiplyMatrices(clusterMat, localMat);
         leafMesh.setMatrixAt(lf.instanceIndex, worldMat);
       }
 
-      // Vị trí & hướng của đầu bông hoa tại đỉnh thân cành đang vươn lên
-      const tipT = Math.max(0.02, grow);
-      p.curve.getPointAt(tipT, ptLocal);
-      p.curve.getTangentAt(tipT, tanLocal).normalize();
-      stemQuat.setFromUnitVectors(upVec, tanLocal);
+      // 58–70 bông 4 cánh nở mượt theo sóng từ dưới lên trên (scale 0 → 1)
+      for (let fi = 0; fi < c.florets.length; fi++) {
+        const fl = c.florets[fi];
+        const fElapsed = elapsedCluster - fl.waveDelay;
+        if (fElapsed <= 0) {
+          floretMesh.setMatrixAt(fl.instanceIndex, zeroMat);
+          continue;
+        }
+        const t = Math.min(1, fElapsed / (c.bloomDuration * 0.58));
+        const breathe = 1 + Math.sin(time * 1.35 + c.swayPhase + fi * 0.4) * 0.025 * t;
+        const s = fl.targetScale * easeOutBack(t) * breathe;
 
-      const budSize = Math.max(0.001, Math.min(1, (grow - 0.18) / 0.82));
-      const fullScale = (0.32 + 0.68 * easeOutCubic(budSize)) * p.headScale;
-      const headFlutter = Math.sin(time * p.swaySpeed * 1.5 + p.swayPhase) * 0.04;
-      headEuler.set(p.headTiltX + headFlutter * 0.5, 0, p.headTiltZ + headFlutter);
-      headQuat.copy(stemQuat).multiply(rotX.setFromEuler(headEuler));
-      headScaleVec.set(fullScale, fullScale, fullScale);
-      localMat.compose(ptLocal, headQuat, headScaleVec);
-      headMatrix.multiplyMatrices(rootMatrix, localMat);
-
-      // Đài hoa xanh ngọc trầm ôm gốc hoa
-      calyxMesh.setMatrixAt(p.calyxIndex, headMatrix);
-
-      // 3 tầng cánh hoa 3D nở bung từ nụ → đóa hoa rộ theo góc vàng 137.5°
-      for (let pi = 0; pi < p.petals.length; pi++) {
-        const pt = p.petals[pi];
-        // Tầng ngoài mở trước nhẹ nhàng, tầng giữa theo sau, nụ lõi mở cuối tạo cảm giác hoa hồng thật
-        const tierBloom =
-          pt.tier === 2
-            ? Math.min(1, bloom * 1.15)
-            : pt.tier === 1
-              ? Math.max(0, Math.min(1, (bloom - 0.14) / 0.86))
-              : Math.max(0, Math.min(1, (bloom - 0.3) / 0.7));
-
-        const breathe = Math.sin(time * 1.1 + p.swayPhase + pt.angle) * 0.025 * bloom;
-        const tilt = pt.closedTilt + (pt.openTilt - pt.closedTilt) * tierBloom + breathe;
-        const rad = pt.radius * (0.42 + 0.58 * tierBloom);
-
-        partPos.set(Math.sin(pt.angle) * rad, pt.yOffset + 0.07, Math.cos(pt.angle) * rad);
-        // Xoay cánh theo góc vàng quanh trục Y, rồi ngả cánh ra ngoài quanh trục X cục bộ
-        partQuat.setFromAxisAngle(yAxis, pt.angle);
-        rotX.setFromAxisAngle(xAxis, tilt);
-        partQuat.multiply(rotX);
-        // Xoắn nhẹ cánh tự nhiên (không đối xứng cơ học)
-        rotZ.setFromAxisAngle(zAxis, Math.sin(pt.angle * 2.0) * 0.08);
-        partQuat.multiply(rotZ);
-
-        const sx = pt.scaleX * (0.55 + 0.45 * tierBloom);
-        const sy = pt.scaleY * (0.62 + 0.38 * tierBloom);
-        partScale.set(sx, sy, 1);
-
-        localMat.compose(partPos, partQuat, partScale);
-        worldMat.multiplyMatrices(headMatrix, localMat);
-        petalMesh.setMatrixAt(pt.instanceIndex, worldMat);
+        partScale.set(s, s, s);
+        localMat.compose(fl.localPos, fl.localQuat, partScale);
+        worldMat.multiplyMatrices(clusterMat, localMat);
+        floretMesh.setMatrixAt(fl.instanceIndex, worldMat);
       }
     }
 
-    petalMesh.instanceMatrix.needsUpdate = true;
+    floretMesh.instanceMatrix.needsUpdate = true;
     leafMesh.instanceMatrix.needsUpdate = true;
-    calyxMesh.instanceMatrix.needsUpdate = true;
   };
 
   const dispose = () => {
-    for (const g of stemGeos) g.dispose();
-    stemMat.dispose();
-    petalGeo.dispose();
-    petalMat.dispose();
+    floretGeo.dispose();
+    floretMat.dispose();
     leafGeo.dispose();
     leafMat.dispose();
-    calyxGeo.dispose();
-    calyxMat.dispose();
     ffGeo.dispose();
     ffMat.dispose();
   };
 
-  return { group, plantAtWorld, setViewportAspect, update, dispose };
+  return { group, plantAtWorld, triggerBloomWave, setViewportAspect, update, dispose };
 }

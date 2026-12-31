@@ -37,7 +37,7 @@ export function FinaleOverlay({ onReplay, onMoreFireworks, onBack }: FinaleOverl
 
         {/* Gợi ý cực mảnh dễ đọc ngay trên cụm nút đáy */}
         <p className="mt-2.5 rounded-full border border-white/15 bg-black/45 px-3.5 py-1 font-ui text-[11px] font-medium tracking-wide text-paper/95 backdrop-blur-md sm:text-xs">
-          ✨ Chạm bầu trời bắn pháo hoa 3D · Chạm vườn đáy trồng thêm hoa hồng 🌹
+          ✨ Chạm bầu trời bắn pháo hoa 3D · Chạm vườn đáy trồng thêm cẩm tú cầu hồng 💐
         </p>
 
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">

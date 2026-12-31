@@ -20,6 +20,7 @@ const VERTEX_SHADER = /* glsl */ `
   attribute vec3 aColor2027;
   attribute vec3 aPosHeart;
   attribute vec3 aColorHeart;
+  attribute vec3 aHeartNormal;
   attribute vec3 aPosPortrait;
   attribute vec3 aColorPortrait;
   attribute vec4 aRandom;
@@ -53,6 +54,10 @@ const VERTEX_SHADER = /* glsl */ `
     return aColorPortrait;
   }
 
+  float isHeartState(float idx) {
+    return (idx > 1.5 && idx < 2.5) ? 1.0 : 0.0;
+  }
+
   float easeInOutCubic(float t) {
     return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
   }
@@ -67,7 +72,8 @@ const VERTEX_SHADER = /* glsl */ `
     float localT = clamp((uMorph - radialDelay) / max(0.001, 1.0 - radialDelay), 0.0, 1.0);
     float eased = easeInOutCubic(localT);
 
-    // Khi đổi 2026 → 2027, hạt di chuyển xa (số 6→7) bùng xoáy mạnh hơn, còn "2 0 2" rung lấp lánh nhẹ
+    float heartWeight = mix(isHeartState(uFromState), isHeartState(uToState), eased);
+
     float travel = clamp(length(toP - fromP) * 0.55, 0.15, 1.0);
     vec3 pos = mix(fromP, toP, eased);
     float burst = sin(localT * 3.14159265);
@@ -82,10 +88,11 @@ const VERTEX_SHADER = /* glsl */ `
       pos += curlOffset(pos, uTime, aRandom) * (swirlIntensity * 1.05);
     }
 
-    float driftAmp = 0.02;
+    // Khi ở trạng thái Trái Tim, giảm biên độ rung để bề mặt vỏ tim cực kỳ sắc nét căng khối
+    float driftAmp = mix(0.02, 0.007, heartWeight);
     pos.x += sin(uTime * 1.05 + aRandom.w * 6.2831) * driftAmp;
     pos.y += cos(uTime * 0.95 + aRandom.x * 6.2831) * driftAmp;
-    pos.z += sin(uTime * 0.85 + aRandom.y * 6.2831) * (driftAmp * 1.4);
+    pos.z += sin(uTime * 0.85 + aRandom.y * 6.2831) * (driftAmp * 1.2);
 
     if (uPointerStrength > 0.001) {
       vec3 toParticle = pos - uPointer;
@@ -103,17 +110,35 @@ const VERTEX_SHADER = /* glsl */ `
     vec4 mvPos = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPos;
 
-    float randSize = mix(0.68, 1.18, aRandom.w);
-    float size = uBaseSize * randSize * uPixelRatio * (1.0 + swirlIntensity * 0.25);
-    gl_PointSize = clamp(size * (6.8 / max(1.8, -mvPos.z)), 1.15, 13.0);
+    // Riêng trạng thái Trái Tim 3D: tăng kích thước hạt lên ~1.46x để khối đặc dày, rõ nét nổi bật!
+    float randSize = mix(0.7, 1.18, aRandom.w);
+    float heartSizeBoost = mix(1.0, 1.46, heartWeight);
+    float size = uBaseSize * randSize * heartSizeBoost * uPixelRatio * (1.0 + swirlIntensity * 0.22);
+    gl_PointSize = clamp(size * (6.9 / max(1.8, -mvPos.z)), 1.2, 18.0);
 
     vec3 mixedColor = mix(fromC, toC, eased);
-    float glint = smoothstep(0.93, 1.0, sin(uTime * 2.3 + aRandom.w * 42.0) * 0.5 + 0.5);
-    vSparkle = glint * 0.32;
+    float glint = smoothstep(0.92, 1.0, sin(uTime * 2.4 + aRandom.w * 42.0) * 0.5 + 0.5);
+    vSparkle = glint * 0.34;
 
-    float hdrLift = 0.84 + vSparkle * 0.32 + swirlIntensity * 0.16;
-    vColor = mixedColor * hdrLift;
-    vAlpha = uParticleFade * 0.82;
+    // Hiệu ứng Fresnel Rim Glow 3D cho bề mặt vỏ Trái Tim Taubin:
+    // Mép viền & đỉnh cong ánh vàng hồng champagne (#ffd6e8) nhân HDR 1.22–1.38 → bắt sáng dịu qua UnrealBloomPass!
+    float isShell = step(0.1, length(aHeartNormal));
+    float fresnel = 0.0;
+    if (heartWeight > 0.01 && isShell > 0.5) {
+      vec3 viewNormal = normalize(normalMatrix * aHeartNormal);
+      vec3 viewDir = normalize(-mvPos.xyz);
+      fresnel = pow(1.0 - abs(dot(viewNormal, viewDir)), 2.0);
+    }
+
+    vec3 champagneRim = vec3(1.0, 0.839, 0.91); // #ffd6e8
+    vec3 heartCol = mix(mixedColor, champagneRim, fresnel * 0.72 * heartWeight);
+
+    float normalLift = 0.86 + vSparkle * 0.34 + swirlIntensity * 0.16;
+    // Thân tim sáng căng 1.02–1.12, viền Fresnel đạt 1.22–1.38 HDR tạo hào quang lung linh KHÔNG cháy trắng!
+    float heartLift = mix(0.98, 1.36, fresnel * isShell) + vSparkle * 0.16;
+    vColor = heartCol * mix(normalLift, heartLift, heartWeight);
+
+    vAlpha = uParticleFade * mix(0.82, 0.98, heartWeight);
   }
 `;
 
@@ -131,10 +156,10 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     if (shapeDist > 1.0) discard;
 
-    float edge = 1.0 - smoothstep(0.52, 1.0, shapeDist);
-    float core = 1.0 - smoothstep(0.0, 0.38, diamond);
+    float edge = 1.0 - smoothstep(0.55, 1.0, shapeDist);
+    float core = 1.0 - smoothstep(0.0, 0.4, diamond);
 
-    vec3 col = mix(vColor, vec3(0.98, 0.94, 0.96), core * (0.1 + vSparkle * 0.3));
+    vec3 col = mix(vColor, vColor * 1.12 + vec3(0.08, 0.06, 0.08), core * (0.14 + vSparkle * 0.35));
     gl_FragColor = vec4(col, edge * vAlpha);
   }
 `;
@@ -172,6 +197,7 @@ export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile:
   geometry.setAttribute('aColor2027', new THREE.BufferAttribute(buffers.color2027, 3));
   geometry.setAttribute('aPosHeart', new THREE.BufferAttribute(buffers.posHeart, 3));
   geometry.setAttribute('aColorHeart', new THREE.BufferAttribute(buffers.colorHeart, 3));
+  geometry.setAttribute('aHeartNormal', new THREE.BufferAttribute(buffers.heartNormal, 3));
   geometry.setAttribute('aPosPortrait', new THREE.BufferAttribute(buffers.posPortrait, 3));
   geometry.setAttribute('aColorPortrait', new THREE.BufferAttribute(buffers.colorPortrait, 3));
   geometry.setAttribute('aRandom', new THREE.BufferAttribute(buffers.random, 4));
@@ -219,7 +245,6 @@ export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile:
     fragmentShader: AURA_FRAGMENT,
   });
   const auraMesh = new THREE.Mesh(auraGeo, auraMat);
-  // Nằm SÂU PHÍA SAU mặt phẳng ảnh chân dung để tách nhẹ tóc khỏi nền đêm mà KHÔNG gây lóa
   auraMesh.position.set(0, 0.34, -0.35);
   auraMesh.renderOrder = 4;
   group.add(auraMesh);

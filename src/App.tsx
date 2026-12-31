@@ -186,7 +186,7 @@ export default function App() {
               transition={{ duration: 0.5 }}
               className="rounded-full border border-white/15 bg-black/45 px-4 py-1.5 font-ui text-xs font-medium text-paper/95 shadow-md backdrop-blur-md sm:text-sm"
             >
-              ✨ Chạm trời bắn pháo hoa 3D · Chạm đáy màn hình trồng thêm hoa hồng 3D 🌹
+              ✨ Chạm trời bắn pháo hoa 3D · Chạm đáy màn hình trồng thêm cẩm tú cầu hồng 💐
             </motion.p>
           </motion.main>
         )}

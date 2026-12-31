@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 type BurstKind = 'chrysanthemum' | 'willow' | 'doubleRing' | 'heart';
 
-const TRAIL_LEN = 7; // 7 mốc tọa độ lịch sử → 6 đoạn LineSegments uốn cong mượt theo trọng lực
+const TRAIL_LEN = 10; // 10 điểm lịch sử → 9 đoạn LineSegments kéo đuôi sáng dài mượt uốn theo trọng lực
 
 interface TrailRay {
   active: boolean;
@@ -166,7 +166,7 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
   const trailColors = new Float32Array(totalTrailVerts * 3);
   const trailAlphas = new Float32Array(totalTrailVerts);
 
-  const totalHeadVerts = maxRays * 3 + maxRockets * 2 + maxFlashes;
+  const totalHeadVerts = maxRays * 4 + maxRockets * 2 + maxFlashes;
   const headPositions = new Float32Array(totalHeadVerts * 3);
   const headColors = new Float32Array(totalHeadVerts * 3);
   const headSizes = new Float32Array(totalHeadVerts);
@@ -311,9 +311,9 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
           hy * layerScale,
           rand(-0.45, 0.45),
           i % 4 === 0 ? goldTrim : heartCol,
-          rand(2.6, 3.2),
-          rand(1.45, 2.05),
-          rand(5.2, 7.6),
+          rand(2.7, 3.4),
+          rand(1.5, 2.15),
+          rand(5.6, 8.2),
           0.952,
           0.75,
           Math.random() < 0.45 ? 1 : 0,
@@ -341,9 +341,9 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
           v.y,
           v.z,
           primary,
-          rand(2.6, 3.2),
-          rand(1.35, 1.85),
-          rand(5.4, 7.8),
+          rand(2.7, 3.4),
+          rand(1.4, 1.95),
+          rand(5.8, 8.4),
           0.952,
           0.95,
           Math.random() < 0.4 ? 1 : 0,
@@ -360,9 +360,9 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
           v.y,
           v.z,
           secondary,
-          rand(2.5, 3.1),
-          rand(1.2, 1.65),
-          rand(4.6, 6.8),
+          rand(2.6, 3.3),
+          rand(1.25, 1.75),
+          rand(5.0, 7.2),
           0.95,
           0.88,
           Math.random() < 0.35 ? 1 : 0,
@@ -402,9 +402,9 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
         vy,
         vz,
         c,
-        rand(2.5, 3.2),
-        isWillow ? rand(2.1, 2.85) : rand(1.35, 1.95),
-        isWillow ? rand(5.2, 7.6) : rand(5.0, 7.8),
+        rand(2.65, 3.4),
+        isWillow ? rand(2.2, 2.95) : rand(1.45, 2.05),
+        isWillow ? rand(5.6, 8.2) : rand(5.4, 8.4),
         isWillow ? 0.966 : 0.954,
         isWillow ? 2.15 : 1.25,
         Math.random() < 0.42 ? 1 : 0,
@@ -588,10 +588,10 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
   const update = (time: number, dt: number) => {
     headMat.uniforms.uTime.value = time;
 
-    // Dịch lịch sử đuôi theo nhịp cố định ~22ms để vệt pháo hoa luôn dài mượt như nhau trên cả 60Hz và 120Hz/144Hz
+    // Dịch lịch sử 10 điểm theo nhịp cố định ~19ms để đuôi tia pháo hoa dài, cong mượt ở cả 60Hz và 120Hz/144Hz
     trailAccum += dt;
-    const shiftTrail = trailAccum >= 0.022;
-    if (shiftTrail) trailAccum = trailAccum % 0.022;
+    const shiftTrail = trailAccum >= 0.019;
+    if (shiftTrail) trailAccum = trailAccum % 0.019;
 
     // Tự động bắn pháo hoa đều đặn (ở Finale mỗi 0.75–1.15 giây 1 quả, tránh vùng mặt Phương)
     nextAutoIn -= dt;
@@ -732,42 +732,55 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
         tVert++;
       }
 
-      // Đầu tia sáng rực HDR + 2 hạt lửa dọc vệt đuôi tạo cảm giác vệt pháo hoa dày, sống động & lung linh!
+      // Đầu tia sáng lấp lánh HDR + 3 hạt lửa rải dọc đuôi 10 điểm tạo vệt pháo hoa cực rực rỡ!
       const hv3 = hVert * 3;
       headPositions[hv3] = r.hx[0];
       headPositions[hv3 + 1] = r.hy[0];
       headPositions[hv3 + 2] = r.hz[0];
-      headColors[hv3] = r.r * (hdrNow * 1.2);
-      headColors[hv3 + 1] = r.g * (hdrNow * 1.2);
-      headColors[hv3 + 2] = r.b * (hdrNow * 1.2);
-      headSizes[hVert] = r.size * (1.0 - t * 0.38);
+      headColors[hv3] = r.r * (hdrNow * 1.25);
+      headColors[hv3 + 1] = r.g * (hdrNow * 1.25);
+      headColors[hv3 + 2] = r.b * (hdrNow * 1.25);
+      headSizes[hVert] = r.size * (1.0 - t * 0.36);
       headAlphas[hVert] = lifeAlpha;
-      headStrobes[hVert] = t > 0.5 ? r.strobe : 0;
+      headStrobes[hVert] = t > 0.48 ? r.strobe : 0;
       hVert++;
 
-      // Hạt lửa giữa đuôi (k = 2)
+      // Hạt lửa dọc đuôi (k = 2)
       const m3 = hVert * 3;
       headPositions[m3] = r.hx[2];
       headPositions[m3 + 1] = r.hy[2];
       headPositions[m3 + 2] = r.hz[2];
-      headColors[m3] = r.r * (hdrNow * 0.85);
-      headColors[m3 + 1] = r.g * (hdrNow * 0.85);
-      headColors[m3 + 2] = r.b * (hdrNow * 0.85);
-      headSizes[hVert] = r.size * 0.58 * (1.0 - t * 0.45);
-      headAlphas[hVert] = lifeAlpha * 0.72;
+      headColors[m3] = r.r * (hdrNow * 0.92);
+      headColors[m3 + 1] = r.g * (hdrNow * 0.92);
+      headColors[m3 + 2] = r.b * (hdrNow * 0.92);
+      headSizes[hVert] = r.size * 0.62 * (1.0 - t * 0.42);
+      headAlphas[hVert] = lifeAlpha * 0.78;
       headStrobes[hVert] = 0;
       hVert++;
 
-      // Hạt lửa cuối đuôi (k = 4)
+      // Hạt lửa giữa đuôi (k = 5)
       const e3 = hVert * 3;
-      headPositions[e3] = r.hx[4];
-      headPositions[e3 + 1] = r.hy[4];
-      headPositions[e3 + 2] = r.hz[4];
-      headColors[e3] = r.r * (hdrNow * 0.58);
-      headColors[e3 + 1] = r.g * (hdrNow * 0.58);
-      headColors[e3 + 2] = r.b * (hdrNow * 0.58);
-      headSizes[hVert] = r.size * 0.38 * (1.0 - t * 0.5);
-      headAlphas[hVert] = lifeAlpha * 0.46;
+      headPositions[e3] = r.hx[5];
+      headPositions[e3 + 1] = r.hy[5];
+      headPositions[e3 + 2] = r.hz[5];
+      headColors[e3] = r.r * (hdrNow * 0.66);
+      headColors[e3 + 1] = r.g * (hdrNow * 0.66);
+      headColors[e3 + 2] = r.b * (hdrNow * 0.66);
+      headSizes[hVert] = r.size * 0.44 * (1.0 - t * 0.48);
+      headAlphas[hVert] = lifeAlpha * 0.56;
+      headStrobes[hVert] = 0;
+      hVert++;
+
+      // Hạt lửa cuối đuôi (k = 8)
+      const t3 = hVert * 3;
+      headPositions[t3] = r.hx[8];
+      headPositions[t3 + 1] = r.hy[8];
+      headPositions[t3 + 2] = r.hz[8];
+      headColors[t3] = r.r * (hdrNow * 0.42);
+      headColors[t3 + 1] = r.g * (hdrNow * 0.42);
+      headColors[t3 + 2] = r.b * (hdrNow * 0.42);
+      headSizes[hVert] = r.size * 0.3 * (1.0 - t * 0.52);
+      headAlphas[hVert] = lifeAlpha * 0.34;
       headStrobes[hVert] = 0;
       hVert++;
     }

@@ -598,7 +598,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
 
       butterflies.update(elapsed, dt);
       fireworks.update(elapsed, dt);
-      petalsHorizon.update(elapsed, dt, stateObj.waterGlow);
+      petalsHorizon.update(elapsed, dt, stateObj.waterGlow, stateObj.stage === 'reading' ? 1 : 0);
       garden.update(elapsed, dt);
       starfield.points.rotation.y = elapsed * 0.008;
 
@@ -700,11 +700,12 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       setSkyTone('#090410', '#16071c', 0.62, 0.85);
       if (eng.currentStateIdx !== 0) eng.morphTo(0, 1.6, 0.25);
     } else if (stage === 'igniting') {
-      // Biến hình 2026 → 2027 + bắn ngay lập tức loạt 3 quả pháo hoa lớn rực rỡ!
+      // Biến hình 2026 → 2027 + sóng nở vườn hoa cẩm tú cầu 3D + bắn ngay loạt 3 quả pháo hoa vệt sáng đa sắc!
       eng.hidePortrait();
       eng.butterflies.setMode('free');
       eng.fireworks.setDensity('finale');
       eng.fireworks.launchImmediateTriple(false);
+      eng.garden.triggerBloomWave();
       setSkyTone('#0a0412', '#190821', 0.66, 1.05);
       eng.morphTo(1, 1.8, 0.42);
     } else if (stage === 'sky2027') {
