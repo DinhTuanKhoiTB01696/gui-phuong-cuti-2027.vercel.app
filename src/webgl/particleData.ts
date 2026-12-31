@@ -291,18 +291,19 @@ function buildFinaleOuterHalo(count: number, rng: () => number) {
 
     if (band < 4) {
       const a = rng() * Math.PI * 2;
-      const r = 2.82 + Math.pow(rng(), 1.35) * 1.05;
-      pos[i3] = Math.cos(a) * r * 1.06;
+      // Giữ bán kính >= 3.25 và z sâu hơn hẳn ảnh Phương (<= -0.95) để 0 hạt nào đè lên mặt hay bó hoa
+      const r = 3.25 + Math.pow(rng(), 1.35) * 1.15;
+      pos[i3] = Math.cos(a) * r * 1.08;
       pos[i3 + 1] = Math.sin(a) * r * 0.96 + 0.34;
-      pos[i3 + 2] = (rng() - 0.5) * 0.9 - 0.45;
+      pos[i3 + 2] = -0.95 - rng() * 0.9;
     } else {
       const arm = i % 3;
       const t = Math.pow(rng(), 0.72);
-      const r = 3.35 + t * 5.2;
+      const r = 3.6 + t * 5.2;
       const a = arm * ((Math.PI * 2) / 3) + r * 0.48 + (rng() - 0.5) * 1.1;
       pos[i3] = Math.cos(a) * r * 1.2;
       pos[i3 + 1] = Math.sin(a) * r * 0.72 + 0.25 + (rng() - 0.5) * 0.9;
-      pos[i3 + 2] = -0.8 - rng() * 3.4;
+      pos[i3 + 2] = -1.25 - rng() * 3.2;
     }
 
     const c = INTRO_PALETTE[Math.floor(rng() * INTRO_PALETTE.length)];

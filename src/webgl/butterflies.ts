@@ -88,9 +88,11 @@ const FRAGMENT_SHADER = /* glsl */ `
     float starDot = step(0.87, starSeed) * (0.5 + 0.5 * sin(uTime * 4.5 + vPhase * 9.0 + starSeed * 20.0));
     col = mix(col, vec3(1.0, 0.97, 0.88), vein * 0.22 + starDot * 0.55);
 
-    // Phát hào quang dịu mắt (0.95–1.18) qua UnrealBloomPass (threshold 0.78) → lung linh KHÔNG cháy trắng
-    float shimmer = 0.95 + rim * 0.2 + starDot * 0.14;
-    col *= shimmer;
+    // Cân ánh sáng chuẩn HDR Selective Bloom (threshold = 1.05):
+    // Thân cánh hồng phấn nằm trong 0.75–0.92 (KHÔNG cháy trắng), CHỈ viền vàng champagne mỏng chạm 1.08 để lấp lánh nhẹ
+    float bodyBrightness = mix(0.76, 0.92, smoothstep(0.0, 0.65, radial));
+    float rimSparkle = rim * 0.16 + starDot * 0.12;
+    col *= min(1.08, bodyBrightness + rimSparkle);
 
     gl_FragColor = vec4(col, 0.93);
   }

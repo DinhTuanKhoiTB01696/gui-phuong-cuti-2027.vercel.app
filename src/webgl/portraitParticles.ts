@@ -143,10 +143,11 @@ const AURA_FRAGMENT = /* glsl */ `
   uniform float uOpacity;
   varying vec2 vUv;
   void main() {
+    // Vầng hào quang hồng tím tối cực dịu PHÍA SAU ảnh để tách nhẹ tóc Phương khỏi nền đêm (tuyến tính <= 0.36, ZERO bloom)
     float d = length(vUv - 0.5) * 2.0;
-    float glow = exp(-d * d * 3.2) * (1.0 - smoothstep(0.7, 1.0, d));
-    vec3 col = mix(vec3(0.95, 0.54, 0.74), vec3(0.98, 0.82, 0.58), smoothstep(0.2, 0.85, vUv.y));
-    gl_FragColor = vec4(col * 0.52, glow * uOpacity * 0.42);
+    float glow = exp(-d * d * 2.9) * (1.0 - smoothstep(0.68, 1.0, d));
+    vec3 col = mix(vec3(0.32, 0.09, 0.26), vec3(0.42, 0.16, 0.34), smoothstep(0.15, 0.85, vUv.y));
+    gl_FragColor = vec4(col, glow * uOpacity * 0.52);
   }
 `;
 
@@ -202,10 +203,11 @@ export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile:
   points.renderOrder = 2;
   group.add(points);
 
-  const auraGeo = new THREE.PlaneGeometry(6.4, 6.4);
+  const auraGeo = new THREE.PlaneGeometry(6.6, 6.6);
   const auraMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    blending: THREE.NormalBlending,
     uniforms: { uOpacity: { value: 0 } },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -217,19 +219,22 @@ export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile:
     fragmentShader: AURA_FRAGMENT,
   });
   const auraMesh = new THREE.Mesh(auraGeo, auraMat);
-  auraMesh.position.set(0, 0.34, 0.05);
+  // Nằm SÂU PHÍA SAU mặt phẳng ảnh chân dung để tách nhẹ tóc khỏi nền đêm mà KHÔNG gây lóa
+  auraMesh.position.set(0, 0.34, -0.35);
   auraMesh.renderOrder = 4;
   group.add(auraMesh);
 
+  // Khóa màu ảnh Phương <= 0.92 tuyến tính (THẤP HƠN ngưỡng UnrealBloomPass 1.05) → 100% sắc nét, ZERO cháy trắng!
   const planeGeo = new THREE.PlaneGeometry(4.75, 4.75);
   const planeMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.92, 0.92, 0.92),
     transparent: true,
     opacity: 0,
     depthWrite: false,
     toneMapped: true,
   });
   const portraitMesh = new THREE.Mesh(planeGeo, planeMat);
-  portraitMesh.position.set(0, 0.34, 0.3);
+  portraitMesh.position.set(0, 0.34, 0.35);
   portraitMesh.visible = false;
   portraitMesh.renderOrder = 6;
   group.add(portraitMesh);

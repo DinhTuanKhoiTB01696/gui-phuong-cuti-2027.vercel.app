@@ -6,7 +6,6 @@ import { BottomDock, type ReadingTab } from './components/BottomDock';
 import { EmojiOverlay } from './components/EmojiOverlay';
 import { FeaturedPostcard } from './components/FeaturedPostcard';
 import { FinaleOverlay } from './components/FinaleOverlay';
-import { GardenForeground } from './components/GardenForeground';
 import { IntroScreen } from './components/IntroScreen';
 import { MusicToggle } from './components/MusicToggle';
 import { PromiseAndGuestbook } from './components/PromiseAndGuestbook';
@@ -34,12 +33,12 @@ export default function App() {
     };
   }, []);
 
-  // Đúng 0h giao thừa 2027 → pháo bông 3D rực sáng
+  // Đúng 0h giao thừa 2027 → đại tiệc pháo hoa 3D vệt sáng đa sắc
   useEffect(() => {
     const ms = NEW_YEAR_TARGET - Date.now();
     if (ms <= 0 || ms > 2_147_000_000) return;
     const id = window.setTimeout(() => {
-      webglRef.current?.launchSalvo(8);
+      webglRef.current?.launchGrandSalvo(7);
       emojiRain.rain();
     }, ms);
     return () => clearTimeout(id);
@@ -49,19 +48,36 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [stage, activeTab]);
 
-  /** Chạm nền trời 3D → raycast bắn pháo bông 3D đúng tọa độ + icon nổi nhẹ */
+  /**
+   * Tương tác không gian 3D:
+   * - Chạm 30% đáy màn hình → trồng thêm 1 cành hoa hồng 3D mới vươn lên và nở bung ngay tại điểm chạm!
+   * - Chạm bầu trời (70% phía trên) → bắn pháo hoa 3D vệt sáng rực rỡ ngay tại tọa độ vừa chạm + icon nổi nhẹ
+   */
   const onSkyPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-no-sky], button, a, input, textarea, label, select')) return;
+
+    if (e.clientY >= window.innerHeight * 0.7) {
+      const planted = webglRef.current?.plantGardenAtClient(e.clientX, e.clientY);
+      if (planted) {
+        emojiRain.spawn(e.clientX, e.clientY);
+        return;
+      }
+    }
+
     webglRef.current?.burstFireworkAtClient(e.clientX, e.clientY);
+    if (stage === 'finale') {
+      // Ở màn Finale, chạm trời bắn kèm thêm loạt pháo hoa đa sắc phủ quanh Phương
+      webglRef.current?.launchGrandSalvo(3);
+    }
     emojiRain.spawn(e.clientX, e.clientY);
   };
 
   /**
    * Bấm "Thắp sáng 2027 ✨":
    * 1) Mở khóa và phát đồng bộ /music/golden-hour.m4a cho iOS & Android
-   * 2) Chạy animation biến hình 3D 2026 → 2027 (~1.8s) + bắn 5 quả pháo bông 3D nhiều màu
-   * 3) Sau ~2.4s tự động mở Bước 1/4: Thư tay (FeaturedPostcard) để Phương đọc ngay không cần tự mò nút
+   * 2) Chạy animation biến hình 3D 2026 → 2027 (~1.8s) + bắn ngay 3 quả pháo hoa vệt sáng đa sắc
+   * 3) Sau ~2.4s tự động mở Bước 1/4: Thư tay (FeaturedPostcard)
    */
   const handleIgnite = () => {
     audioEngine.startSync();
@@ -114,9 +130,6 @@ export default function App() {
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden" onPointerDown={onSkyPointerDown}>
       <WebGLStage ref={webglRef} stage={stage} replayNonce={replayNonce} />
-
-      {/* Vườn hoa hồng & hoa anh đào thật ở đáy màn hình kèm đom đóm bay nhẹ */}
-      <GardenForeground dimmed={stage === 'reading' && activeTab === 'letter'} />
 
       <EmojiOverlay />
 
@@ -173,7 +186,7 @@ export default function App() {
               transition={{ duration: 0.5 }}
               className="rounded-full border border-white/15 bg-black/45 px-4 py-1.5 font-ui text-xs font-medium text-paper/95 shadow-md backdrop-blur-md sm:text-sm"
             >
-              ✨ Chạm trời bắn pháo hoa 3D · Chọn bước bên dưới để mở lại thư nha 💌
+              ✨ Chạm trời bắn pháo hoa 3D · Chạm đáy màn hình trồng thêm hoa hồng 3D 🌹
             </motion.p>
           </motion.main>
         )}
@@ -196,7 +209,7 @@ export default function App() {
             {activeTab === 'guestbook' && (
               <PromiseAndGuestbook
                 onOpenFinale={handleOpenFinale}
-                onCelebrate3D={() => webglRef.current?.launchSalvo(6)}
+                onCelebrate3D={() => webglRef.current?.launchGrandSalvo(5)}
               />
             )}
           </motion.main>
@@ -206,7 +219,7 @@ export default function App() {
           <FinaleOverlay
             key="finale"
             onReplay={() => setReplayNonce((n) => n + 1)}
-            onMoreFireworks={() => webglRef.current?.launchSalvo(6)}
+            onMoreFireworks={() => webglRef.current?.launchGrandSalvo(5)}
             onBack={handleBackToReading}
           />
         )}
