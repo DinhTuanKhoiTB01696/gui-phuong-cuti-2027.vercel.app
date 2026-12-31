@@ -167,54 +167,25 @@ function buildHeartTargets(count: number, rng: () => number) {
 }
 
 /**
- * Fallback thẩm mỹ khi chưa thả file `/art/phuong-particle-portrait.png`:
- * Bó hoa cẩm tú cầu hồng 3D + hào quang tinh tú (để web không bao giờ vỡ hay đen màn).
+ * Khung hạt chờ siêu mảnh trong lúc ảnh `/art/phuong-particle-portrait.png` đang tải
+ * (bỏ chế độ fallback bó hoa cẩm tú cầu — ảnh thật sẽ nạp đè ngay khi có file).
  */
-function buildHydrangeaFallback(count: number, rng: () => number) {
+function buildPortraitPendingHalo(count: number, rng: () => number) {
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
 
-  // 28 cụm hoa nhỏ ghép thành 1 bó cẩm tú cầu tròn phồng 3D
-  const clusters: Array<[number, number, number, number]> = [];
-  for (let c = 0; c < 34; c++) {
-    const phi = Math.acos(1 - (2 * (c + 0.5)) / 34);
-    const theta = Math.PI * (1 + Math.sqrt(5)) * c;
-    const r = 1.15 + (c % 3) * 0.22;
-    clusters.push([
-      Math.sin(phi) * Math.cos(theta) * r,
-      Math.cos(phi) * r * 0.9 + 0.35,
-      Math.sin(phi) * Math.sin(theta) * r * 0.65,
-      0.34 + (c % 4) * 0.05,
-    ]);
-  }
-
   for (let i = 0; i < count; i++) {
     const i3 = i * 3;
-    if (i < count * 0.82) {
-      const cl = clusters[i % clusters.length];
-      // 4 cánh hoa nhỏ quanh tâm mỗi bông cẩm tú cầu
-      const petal = Math.floor(rng() * 4);
-      const a = (petal * Math.PI) / 2 + (rng() - 0.5) * 0.9;
-      const pr = Math.pow(rng(), 0.55) * cl[3];
-      pos[i3] = cl[0] + Math.cos(a) * pr;
-      pos[i3 + 1] = cl[1] + Math.sin(a) * pr;
-      pos[i3 + 2] = cl[2] + (rng() - 0.5) * 0.22;
+    const a = rng() * Math.PI * 2;
+    const r = 1.65 + (rng() - 0.5) * 0.65;
+    pos[i3] = Math.cos(a) * r;
+    pos[i3 + 1] = Math.sin(a) * r * 1.08 + 0.28;
+    pos[i3 + 2] = (rng() - 0.5) * 0.4;
 
-      const tint = rng();
-      col[i3] = 0.96;
-      col[i3 + 1] = 0.56 + tint * 0.24;
-      col[i3 + 2] = 0.74 + tint * 0.16;
-    } else {
-      // Vòng tinh tú nhẹ bao quanh
-      const a = rng() * Math.PI * 2;
-      const r = 2.0 + rng() * 1.4;
-      pos[i3] = Math.cos(a) * r;
-      pos[i3 + 1] = Math.sin(a) * r * 0.85 + 0.25;
-      pos[i3 + 2] = (rng() - 0.5) * 1.1;
-      col[i3] = 1.0;
-      col[i3 + 1] = 0.84;
-      col[i3 + 2] = 0.62;
-    }
+    const c = INTRO_PALETTE[i % INTRO_PALETTE.length];
+    col[i3] = c[0] * 0.85;
+    col[i3 + 1] = c[1] * 0.85;
+    col[i3 + 2] = c[2] * 0.85;
   }
 
   return { pos, col };
@@ -225,7 +196,7 @@ export function createInitialParticleBuffers(count: number): ParticleBuffers {
   const rng = seededRng(20270101);
   const intro = buildIntroTargets(count, rng);
   const heart = buildHeartTargets(count, rng);
-  const fallback = buildHydrangeaFallback(count, rng);
+  const pending = buildPortraitPendingHalo(count, rng);
 
   const random = new Float32Array(count * 4);
   for (let i = 0; i < count; i++) {
@@ -247,8 +218,8 @@ export function createInitialParticleBuffers(count: number): ParticleBuffers {
     colorIntro: intro.col,
     posHeart: heart.pos,
     colorHeart: heart.col,
-    posPortrait: fallback.pos,
-    colorPortrait: fallback.col,
+    posPortrait: pending.pos,
+    colorPortrait: pending.col,
     random,
   };
 }

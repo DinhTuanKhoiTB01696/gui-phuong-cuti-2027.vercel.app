@@ -62,14 +62,13 @@ export default function App() {
     if (stage === 'finale') {
       const nx = Math.abs(e.clientX / window.innerWidth - 0.5);
       const ny = Math.abs(e.clientY / window.innerHeight - 0.46);
-      // Vuốt trực tiếp trên vùng chân dung tập trung đẩy hạt 3D & xoay góc nhìn; chạm bầu trời xung quanh bắn pháo bông
       if (nx < 0.24 && ny < 0.28) return;
     }
     webglRef.current?.burstFireworkAtClient(e.clientX, e.clientY);
     emojiRain.spawn(e.clientX, e.clientY);
   };
 
-  /** Bấm "Thắp sáng 2027 ✨": chạy nhạc đồng bộ + 3.5s bướm xoáy/pháo bông/2027 → hiện thanh 3 mục ở đáy */
+  /** Bấm "Thắp sáng 2027 ✨": chạy nhạc đồng bộ + 3.5s bướm xoáy/pháo bông/2027 → hiện thanh điều hướng đáy */
   const handleIgnite = () => {
     audioEngine.startSync();
     setStage('igniting');
@@ -86,6 +85,12 @@ export default function App() {
     setStage('reading');
   };
 
+  const handleCloseLetter = () => {
+    setActiveTab(null);
+    setDockVisible(true);
+    setStage('igniting');
+  };
+
   const handleOpenFinale = () => {
     setPortraitMode('particles');
     setStage('finale');
@@ -97,9 +102,11 @@ export default function App() {
     setStage('reading');
   };
 
+  // Khi đang xem Thư Tay, góc trên phải dành cho thanh 3 icon dọc & góc dưới trái có thẻ nhạc mini Spotify
+  const showTopMusicToggle = !(stage === 'reading' && activeTab === 'letter');
+
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden" onPointerDown={onSkyPointerDown}>
-      {/* Sân khấu đồ họa Pure Three.js + GLSL Shaders + UnrealBloomPass */}
       <WebGLStage
         ref={webglRef}
         stage={stage}
@@ -110,12 +117,10 @@ export default function App() {
 
       <EmojiOverlay />
 
-      {/* 1 thẻ <audio> duy nhất phát trực tiếp ra loa cho iOS Safari & Android Chrome */}
       <audio ref={audioRef} src="/music/golden-hour.m4a" preload="auto" loop playsInline />
 
-      <MusicToggle />
+      {showTopMusicToggle && <MusicToggle />}
 
-      {/* Luồng giao diện 2D chuẩn taste-skill */}
       <AnimatePresence mode="wait">
         {stage === 'intro' && (
           <motion.main
@@ -142,7 +147,7 @@ export default function App() {
             {dockVisible && (
               <motion.p
                 initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 0.85, y: 0 }}
+                animate={{ opacity: 0.86, y: 0 }}
                 transition={{ duration: 0.6 }}
                 className="font-serif text-lg italic text-paper/85 sm:text-xl"
               >
@@ -159,9 +164,11 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className="relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-3 pb-28 pt-20 sm:px-6"
+            className={`relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-3 pb-28 pt-14 sm:px-6 ${
+              activeTab === 'letter' ? 'sm:pt-12' : 'pt-20'
+            }`}
           >
-            {activeTab === 'letter' && <FeaturedPostcard onOpenFinale={handleOpenFinale} />}
+            {activeTab === 'letter' && <FeaturedPostcard onClose={handleCloseLetter} />}
             {activeTab === 'blessing' && <BlessingCard onOpenFinale={handleOpenFinale} />}
             {activeTab === 'guestbook' && (
               <PromiseAndGuestbook
@@ -184,10 +191,9 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* Thanh điều hướng 3 mục chỉ hiện sau 3.5s thắp sáng và ở chế độ đọc */}
       <AnimatePresence>
         {dockVisible && (stage === 'igniting' || stage === 'reading') && (
-          <BottomDock activeTab={activeTab} onSelect={handleSelectTab} />
+          <BottomDock activeTab={activeTab} onSelect={handleSelectTab} onOpenFinale={handleOpenFinale} />
         )}
       </AnimatePresence>
     </div>

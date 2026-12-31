@@ -8,6 +8,7 @@
   --color-paper: #fbf6f0;
   --color-ink: #381e2b;
 
+  --font-letter: 'Playwrite VN', 'Dancing Script', 'Mali', cursive;
   --font-hand: 'Mali', 'Be Vietnam Pro', cursive, sans-serif;
   --font-script: 'Dancing Script', cursive;
   --font-sen: 'Baloo 2', 'Be Vietnam Pro', system-ui, sans-serif;
@@ -158,6 +159,126 @@
   }
   .face-back {
     transform: rotateY(180deg) translateZ(1px);
+  }
+
+  /* ───────── Phong cách heartpost.pro.vn: nền hồng đất dịu + tờ thư răng cưa + phong bì hồng phấn ───────── */
+  .heartpost-backdrop {
+    background: linear-gradient(
+      155deg,
+      rgba(143, 79, 94, 0.87) 0%,
+      rgba(122, 62, 78, 0.89) 48%,
+      rgba(107, 52, 68, 0.87) 100%
+    );
+  }
+  .letter-shell {
+    filter: drop-shadow(0 28px 44px rgba(42, 14, 24, 0.42)) drop-shadow(0 6px 14px rgba(42, 14, 24, 0.2));
+  }
+  /* Viền răng cưa tem thư sắc nét 3 cạnh (trên, trái, phải) - hoạt động chuẩn Safari iOS & Chrome */
+  .scallop-top {
+    height: 10px;
+    background-image: radial-gradient(circle at 8px 0, transparent 5px, #faf4e8 5.4px);
+    background-size: 16px 10px;
+    background-repeat: repeat-x;
+  }
+  .scallop-left {
+    width: 9px;
+    background-image: radial-gradient(circle at 0 8px, transparent 4.6px, #faf4e8 5px);
+    background-size: 9px 16px;
+    background-repeat: repeat-y;
+  }
+  .scallop-right {
+    width: 9px;
+    background-image: radial-gradient(circle at 9px 8px, transparent 4.6px, #faf4e8 5px);
+    background-size: 9px 16px;
+    background-repeat: repeat-y;
+  }
+  /* Đường kẻ ngang mảnh màu xám hồng căn khít line-height Playwrite VN */
+  .heartpost-lined {
+    font-family: var(--font-letter);
+    font-size: 13.5px;
+    line-height: 36px;
+    color: #36272b;
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 35px,
+      rgba(154, 108, 120, 0.25) 35px,
+      rgba(154, 108, 120, 0.25) 36px
+    );
+    background-position: 0 5px;
+  }
+  @media (min-width: 640px) {
+    .heartpost-lined {
+      font-size: 15px;
+      line-height: 38px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 37px,
+        rgba(154, 108, 120, 0.25) 37px,
+        rgba(154, 108, 120, 0.25) 38px
+      );
+      background-position: 0 5px;
+    }
+  }
+  /* Túi phong bì hồng phấn pastel gấp mép tam giác 3D */
+  .hp-envelope-pocket {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0 0 18px 18px;
+    background: linear-gradient(180deg, #f6c2d1 0%, #f1b6c8 100%);
+    box-shadow:
+      0 22px 42px -18px rgba(42, 12, 22, 0.55),
+      inset 0 2px 6px rgba(132, 56, 78, 0.16);
+  }
+  .hp-fold-left {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(122deg, #fce2e6 0%, #f7c7d5 76%, #efb8c9 100%);
+    clip-path: polygon(0 0, 52% 62%, 0 100%);
+    filter: drop-shadow(2px 0 4px rgba(138, 62, 86, 0.12));
+  }
+  .hp-fold-right {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(238deg, #fbe0e5 0%, #f5c2d1 76%, #edb3c5 100%);
+    clip-path: polygon(100% 0, 48% 62%, 100% 100%);
+    filter: drop-shadow(-2px 0 4px rgba(138, 62, 86, 0.12));
+  }
+  .hp-fold-bottom {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, #fde8ec 0%, #fad6df 56%, #f5c2d0 100%);
+    clip-path: polygon(0 100%, 50% 34%, 100% 100%);
+    filter: drop-shadow(0 -4px 9px rgba(128, 52, 76, 0.16));
+  }
+  /* Thanh pill dọc trắng mờ góc trên phải */
+  .vertical-hud-pill {
+    background: rgba(255, 250, 248, 0.22);
+    border: 1px solid rgba(255, 250, 248, 0.36);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    box-shadow:
+      0 14px 30px -14px rgba(42, 12, 22, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  }
+  /* Thẻ nhạc mini kiểu Spotify góc dưới trái */
+  .spotify-mini {
+    background: linear-gradient(145deg, rgba(28, 17, 23, 0.92), rgba(18, 11, 16, 0.95));
+    border: 1px solid rgba(255, 224, 214, 0.18);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow:
+      0 20px 38px -16px rgba(24, 6, 14, 0.65),
+      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .washi-pink {
+    background: repeating-linear-gradient(
+      45deg,
+      rgba(250, 174, 200, 0.68) 0 7px,
+      rgba(253, 212, 226, 0.72) 7px 14px
+    );
+    box-shadow: 0 2px 5px rgba(56, 18, 32, 0.16);
   }
 
   /* ───────── Mặt trước: Thiệp Sến hoa thật + sticker tách nền ───────── */

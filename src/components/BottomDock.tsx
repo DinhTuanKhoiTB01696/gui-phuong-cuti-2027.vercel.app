@@ -1,31 +1,36 @@
 import { motion } from 'framer-motion';
+import { Sparkles } from 'lucide-react';
 
 export type ReadingTab = 'letter' | 'blessing' | 'guestbook';
 
 interface BottomDockProps {
   activeTab: ReadingTab | null;
   onSelect: (tab: ReadingTab) => void;
+  onOpenFinale: () => void;
 }
 
-const TABS: Array<{ id: ReadingTab; emoji: string; label: string; shortLabel: string }> = [
-  { id: 'letter', emoji: '🌹', label: 'Thiệp Sến & Thư Tay', shortLabel: 'Thiệp & Thư' },
-  { id: 'blessing', emoji: '✨', label: 'Hồng Ân 2027', shortLabel: 'Hồng Ân' },
-  { id: 'guestbook', emoji: '💌', label: 'Chốt Kèo & Lưu Bút', shortLabel: 'Chốt Kèo' },
+const TABS: Array<{ id: ReadingTab; label: string }> = [
+  { id: 'letter', label: 'Thư tay' },
+  { id: 'blessing', label: 'Lời Nguyện' },
+  { id: 'guestbook', label: 'Lưu bút' },
 ];
 
-/** Thanh điều hướng 3 mục tinh gọn ở đáy màn hình (kính mờ chuẩn taste-skill, 1 dòng duy nhất) */
-export function BottomDock({ activeTab, onSelect }: BottomDockProps) {
+/**
+ * Góc dưới giữa (thanh pill bo tròn thanh mảnh):
+ * Chuyển nhanh 3 mục (Thư tay / Lời Nguyện / Lưu bút) + nút nổi bật "Mở bất ngờ ánh sáng ✨"
+ */
+export function BottomDock({ activeTab, onSelect, onOpenFinale }: BottomDockProps) {
   return (
     <motion.nav
       data-no-sky
       aria-label="Điều hướng nội dung"
-      initial={{ opacity: 0, y: 26 }}
+      initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: 20 }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-      className="bottom-dock fixed left-1/2 z-40 w-[min(94vw,560px)] -translate-x-1/2"
+      exit={{ opacity: 0, y: 18 }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+      className="bottom-dock fixed left-1/2 z-40 max-w-[96vw] -translate-x-1/2"
     >
-      <div className="glass-surface grid grid-cols-3 gap-1 rounded-full p-1.5">
+      <div className="glass-surface flex items-center gap-1 rounded-full p-1.5">
         {TABS.map((tab) => {
           const active = activeTab === tab.id;
           return (
@@ -34,25 +39,33 @@ export function BottomDock({ activeTab, onSelect }: BottomDockProps) {
               type="button"
               onClick={() => onSelect(tab.id)}
               aria-current={active ? 'page' : undefined}
-              className={`relative flex items-center justify-center gap-1.5 rounded-full px-2.5 py-2.5 font-ui text-xs font-medium transition-colors sm:px-3.5 sm:text-[13px] ${
-                active ? 'text-paper' : 'text-paper/70 hover:text-paper'
+              className={`relative whitespace-nowrap rounded-full px-3 py-2 font-ui text-xs font-medium transition-colors sm:px-4 sm:text-[13px] ${
+                active ? 'text-[#28111b]' : 'text-paper/80 hover:text-paper'
               }`}
             >
               {active && (
                 <motion.span
                   layoutId="dock-active-pill"
                   transition={{ type: 'spring', stiffness: 360, damping: 30 }}
-                  className="absolute inset-0 rounded-full border border-champagne/35 bg-gradient-to-r from-[#b82d69]/85 to-[#962055]/85 shadow-sm"
+                  className="absolute inset-0 rounded-full bg-[#faf4e8] shadow-sm"
                 />
               )}
-              <span className="relative z-10 text-sm leading-none" aria-hidden>
-                {tab.emoji}
-              </span>
-              <span className="relative z-10 hidden whitespace-nowrap sm:inline">{tab.label}</span>
-              <span className="relative z-10 whitespace-nowrap sm:hidden">{tab.shortLabel}</span>
+              <span className="relative z-10">{tab.label}</span>
             </button>
           );
         })}
+
+        <span className="mx-0.5 h-5 w-px bg-white/15" aria-hidden />
+
+        <button
+          type="button"
+          onClick={onOpenFinale}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-champagne/40 bg-gradient-to-r from-[#b82d69] to-[#962055] px-3.5 py-2 font-ui text-xs font-semibold text-paper shadow-sm transition hover:brightness-110 active:scale-[0.97] sm:px-4 sm:text-[13px]"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-champagne" strokeWidth={1.8} />
+          <span className="hidden sm:inline">Mở bất ngờ ánh sáng ✨</span>
+          <span className="sm:hidden">Bất ngờ ✨</span>
+        </button>
       </div>
     </motion.nav>
   );
