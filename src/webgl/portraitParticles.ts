@@ -5,6 +5,8 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float uBaseSize;
+  uniform float uPointSize;
+  uniform float uMobileGlow;
   uniform float uFromState;
   uniform float uToState;
   uniform float uMorph;
@@ -111,17 +113,19 @@ const VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * mvPos;
 
     // Riêng trạng thái Trái Tim 3D: tăng kích thước hạt lên ~1.46x để khối đặc dày, rõ nét nổi bật!
+    // Trên mobile nhân thêm uPointSize (1.45x) để 11.5k hạt vẫn căng đặc và có vầng hào quang mềm không cần Bloom
     float randSize = mix(0.7, 1.18, aRandom.w);
     float heartSizeBoost = mix(1.0, 1.46, heartWeight);
-    float size = uBaseSize * randSize * heartSizeBoost * uPixelRatio * (1.0 + swirlIntensity * 0.22);
-    gl_PointSize = clamp(size * (6.9 / max(1.8, -mvPos.z)), 1.2, 18.0);
+    float size = uBaseSize * uPointSize * randSize * heartSizeBoost * uPixelRatio * (1.0 + swirlIntensity * 0.22);
+    float maxPt = mix(18.0, 26.0, uMobileGlow);
+    gl_PointSize = clamp(size * (6.9 / max(1.8, -mvPos.z)), 1.5, maxPt);
 
     vec3 mixedColor = mix(fromC, toC, eased);
     float glint = smoothstep(0.92, 1.0, sin(uTime * 2.4 + aRandom.w * 42.0) * 0.5 + 0.5);
     vSparkle = glint * 0.34;
 
-    // Hiệu ứng Fresnel Rim Glow 3D cho bề mặt vỏ Trái Tim Taubin:
-    // Mép viền & đỉnh cong ánh vàng hồng champagne (#ffd6e8) nhân HDR 1.22–1.38 → bắt sáng dịu qua UnrealBloomPass!
+    // Hiệu ứng Fresnel Rim Glow 3D cho bề mặt vỏ Trái Tim cổ điển:
+    // Mép viền & đỉnh cong ánh vàng hồng champagne (#ffd6e8) phát sáng rực rỡ
     float isShell = step(0.1, length(aHeartNormal));
     float fresnel = 0.0;
     if (heartWeight > 0.01 && isShell > 0.5) {
@@ -143,12 +147,33 @@ const VERTEX_SHADER = /* glsl */ `
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
+  uniform float uMobileGlow;
+
   varying vec3 vColor;
   varying float vAlpha;
   varying float vSparkle;
 
   void main() {
     vec2 uv = gl_PointCoord * 2.0 - 1.0;
+
+    if (uMobileGlow > 0.5) {
+      // Mobile (0MB Bloom): chuyển sang sRGB sáng rực + vầng hào quang mềm smoothstep + AdditiveBlending
+      float d = length(uv);
+      if (d > 1.0) discard;
+
+      float diamond = abs(uv.x) + abs(uv.y);
+      float core = 1.0 - smoothstep(0.0, 0.48, mix(diamond, d, 0.55));
+      float halo = 1.0 - smoothstep(0.0, 1.0, d);
+      float softBloom = halo * halo;
+
+      // Bù đường cong gamma linear → sRGB (không chạy OutputPass) giúp hạt vàng hồng & trái tim căng sáng rực rỡ
+      vec3 lifted = pow(max(vColor, vec3(0.0)), vec3(0.62)) * 1.18;
+      vec3 col = mix(lifted, lifted * 1.24 + vec3(0.24, 0.16, 0.18), core * (0.42 + vSparkle * 0.58));
+      float alpha = clamp(core * 0.88 + softBloom * 0.46, 0.0, 1.0) * vAlpha;
+      if (alpha < 0.01) discard;
+      gl_FragColor = vec4(col, alpha);
+      return;
+    }
 
     float diamond = abs(uv.x) + abs(uv.y);
     float square = max(abs(uv.x), abs(uv.y));
@@ -186,12 +211,18 @@ export interface PortraitParticleSystem {
   dispose: () => void;
 }
 
-export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile: boolean): PortraitParticleSystem {
+export function createPortraitParticleSystem(
+  buffers: ParticleBuffers,
+  isMobile: boolean,
+  pixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2),
+): PortraitParticleSystem {
   const group = new THREE.Group();
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(buffers.pos2026, 3));
-  geometry.setAttribute('aPos2026', new THREE.BufferAttribute(buffers.pos2026, 3));
+  // Dùng chung 1 BufferAttribute cho position & aPos2026 để tiết kiệm thêm 1 VBO trên GPU
+  const pos2026Attr = new THREE.BufferAttribute(buffers.pos2026, 3);
+  geometry.setAttribute('position', pos2026Attr);
+  geometry.setAttribute('aPos2026', pos2026Attr);
   geometry.setAttribute('aColor2026', new THREE.BufferAttribute(buffers.color2026, 3));
   geometry.setAttribute('aPos2027', new THREE.BufferAttribute(buffers.pos2027, 3));
   geometry.setAttribute('aColor2027', new THREE.BufferAttribute(buffers.color2027, 3));
@@ -208,11 +239,14 @@ export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile:
     fragmentShader: FRAGMENT_SHADER,
     transparent: true,
     depthWrite: false,
-    blending: THREE.NormalBlending,
+    // Mobile dùng AdditiveBlending + radial glow bù lại độ lung linh của Bloom với 0MB VRAM
+    blending: isMobile ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: {
       uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
-      uBaseSize: { value: isMobile ? 1.88 : 1.56 },
+      uPixelRatio: { value: pixelRatio },
+      uBaseSize: { value: isMobile ? 2.85 : 1.56 },
+      uPointSize: { value: isMobile ? 1.45 : 1.0 },
+      uMobileGlow: { value: isMobile ? 1.0 : 0.0 },
       uFromState: { value: 0 },
       uToState: { value: 0 },
       uMorph: { value: 1 },
@@ -268,18 +302,54 @@ export function createPortraitParticleSystem(buffers: ParticleBuffers, isMobile:
 
   const setPortraitTexture = (img: HTMLImageElement) => {
     portraitTexture?.dispose();
-    const tex = new THREE.Texture(img);
+
+    // Trên mobile: nếu ảnh vượt 1024px tự thu gọn về max 768px; tắt mipmaps + dùng LinearFilter để giảm 33% VRAM
+    let source: HTMLImageElement | HTMLCanvasElement = img;
+    let tempCanvas: HTMLCanvasElement | null = null;
+    if (isMobile && Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height) > 1024) {
+      const maxDim = 768;
+      const scale = maxDim / Math.max(img.naturalWidth || img.width, img.naturalHeight || img.height);
+      const cw = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+      const ch = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+      tempCanvas = document.createElement('canvas');
+      tempCanvas.width = cw;
+      tempCanvas.height = ch;
+      const ctx = tempCanvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, cw, ch);
+        source = tempCanvas;
+      }
+    }
+
+    const tex = new THREE.Texture(source);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.generateMipmaps = true;
-    tex.anisotropy = 4;
+    if (isMobile) {
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 1;
+    } else {
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 4;
+    }
     tex.needsUpdate = true;
     portraitTexture = tex;
 
     planeMat.map = tex;
     planeMat.needsUpdate = true;
     portraitMesh.visible = true;
+
+    if (tempCanvas) {
+      // Giải phóng buffer tạm ngay sau khi upload GPU (khi frame đầu tiên bind texture xong)
+      const canvasRef = tempCanvas;
+      tex.onUpdate = () => {
+        canvasRef.width = 0;
+        canvasRef.height = 0;
+        tex.onUpdate = null;
+      };
+    }
   };
 
   const dispose = () => {

@@ -38,31 +38,49 @@ function seededRng(seed: number) {
   };
 }
 
-/** Mẫu hóa 1 ký tự hoặc chuỗi trên offscreen canvas */
-function sampleGlyphPoints(chars: Array<{ ch: string; xFrac: number }>): Array<[number, number, number]> {
-  const cw = 1100;
-  const ch = 360;
+/** Mẫu hóa 1 ký tự hoặc chuỗi trên offscreen canvas (512×256 gọn nhẹ trên mobile, giải phóng ngay sau khi đọc) */
+function sampleGlyphPoints(
+  chars: Array<{ ch: string; xFrac: number }>,
+  isMobile: boolean,
+): Array<[number, number, number]> {
+  const cw = isMobile ? 512 : 1100;
+  const ch = isMobile ? 256 : 360;
+  const fontSize = isMobile ? 110 : 236;
+  const yBaselineOffset = isMobile ? 6 : 12;
+  // Trên mobile dọc thu gọn nhẹ bề rộng chữ (5.1 thay vì 7.2) để cả 4 số 2026/2027 nằm trọn trong màn hình iPhone và dày đặc gấp đôi
+  const worldWidth = isMobile ? 5.1 : 7.2;
+  const worldHeight = isMobile ? 2.55 : 2.38;
+  const step = isMobile ? 1 : 2;
+
   const canvas = document.createElement('canvas');
   canvas.width = cw;
   canvas.height = ch;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const pts: Array<[number, number, number]> = [];
-  if (!ctx) return pts;
+  if (!ctx) {
+    canvas.width = 0;
+    canvas.height = 0;
+    return pts;
+  }
 
   ctx.clearRect(0, 0, cw, ch);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '700 236px "Cormorant Garamond", Georgia, serif';
+  ctx.font = `700 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
   for (const item of chars) {
-    ctx.fillText(item.ch, cw * item.xFrac, ch / 2 + 12);
+    ctx.fillText(item.ch, cw * item.xFrac, ch / 2 + yBaselineOffset);
   }
   const data = ctx.getImageData(0, 0, cw, ch).data;
-  for (let y = 0; y < ch; y += 2) {
-    for (let x = 0; x < cw; x += 2) {
+  // Giải phóng ngay backing store của offscreen canvas để tránh chiếm RAM trên iOS WebKit
+  canvas.width = 0;
+  canvas.height = 0;
+
+  for (let y = 0; y < ch; y += step) {
+    for (let x = 0; x < cw; x += step) {
       const a = data[(y * cw + x) * 4 + 3];
       if (a > 105) {
-        pts.push([(x / cw - 0.5) * 7.2, (0.5 - y / ch) * 2.38 + 0.32, a / 255]);
+        pts.push([(x / cw - 0.5) * worldWidth, (0.5 - y / ch) * worldHeight + 0.32, a / 255]);
       }
     }
   }
@@ -70,19 +88,22 @@ function sampleGlyphPoints(chars: Array<{ ch: string; xFrac: number }>): Array<[
 }
 
 /** Tạo đồng bộ cặp `2026` & `2027` */
-function buildYearPairTargets(count: number, rng: () => number) {
+function buildYearPairTargets(count: number, rng: () => number, isMobile: boolean) {
   const pos2026 = new Float32Array(count * 3);
   const col2026 = new Float32Array(count * 3);
   const pos2027 = new Float32Array(count * 3);
   const col2027 = new Float32Array(count * 3);
 
-  const prefixPts = sampleGlyphPoints([
-    { ch: '2', xFrac: 0.23 },
-    { ch: '0', xFrac: 0.41 },
-    { ch: '2', xFrac: 0.59 },
-  ]);
-  const digit6Pts = sampleGlyphPoints([{ ch: '6', xFrac: 0.77 }]);
-  const digit7Pts = sampleGlyphPoints([{ ch: '7', xFrac: 0.77 }]);
+  const prefixPts = sampleGlyphPoints(
+    [
+      { ch: '2', xFrac: 0.23 },
+      { ch: '0', xFrac: 0.41 },
+      { ch: '2', xFrac: 0.59 },
+    ],
+    isMobile,
+  );
+  const digit6Pts = sampleGlyphPoints([{ ch: '6', xFrac: 0.77 }], isMobile);
+  const digit7Pts = sampleGlyphPoints([{ ch: '7', xFrac: 0.77 }], isMobile);
 
   const prefixCount = Math.floor(count * 0.42);
   const lastDigitCount = Math.floor(count * 0.16);
@@ -180,7 +201,7 @@ function buildYearPairTargets(count: number, rng: () => number) {
  *   (80% hạt nằm trên vỏ phồng & viền ngoài cực rõ nét + 20% phủ đều bên trong lõi)
  * - Xuất pháp tuyến 3D chuẩn cho hiệu ứng Fresnel rim glow hồng-vàng champagne!
  */
-function buildClassicInflatedHeartTargets(count: number, rng: () => number) {
+function buildClassicInflatedHeartTargets(count: number, rng: () => number, isMobile: boolean) {
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
@@ -224,9 +245,9 @@ function buildClassicInflatedHeartTargets(count: number, rng: () => number) {
     return lutT[idx - 1] + (lutT[idx] - lutT[idx - 1]) * frac;
   };
 
-  // Tỷ lệ vừa đẹp giữa khung hình (2 thùy trên tròn rõ, không chạm thanh StepBadge trên cùng)
-  const scaleXY = 0.148;
-  const scaleZ = 1.18;
+  // Tỷ lệ vừa đẹp giữa khung hình (trên mobile dọc thu gọn nhẹ 0.112 để 2 thùy tim nằm trọn trong màn iPhone và căng đặc)
+  const scaleXY = isMobile ? 0.112 : 0.148;
+  const scaleZ = isMobile ? 0.94 : 1.18;
   const centerYOffset = 0.42; // dịch tâm lên nhẹ, đáy nhọn vẫn trên vườn cẩm tú cầu & đỉnh dưới StepBadge
 
   // 80% trên vỏ phồng 3D (48% tập trung sát viền 0.78..1.0 cho đường nét cực rõ + 32% mặt vỏ phồng trước/sau),
@@ -365,10 +386,10 @@ function buildFinaleOuterHalo(count: number, rng: () => number) {
   return { pos, col };
 }
 
-export function createInitialParticleBuffers(count: number): ParticleBuffers {
+export function createInitialParticleBuffers(count: number, isMobile = false): ParticleBuffers {
   const rng = seededRng(20270101);
-  const years = buildYearPairTargets(count, rng);
-  const heart = buildClassicInflatedHeartTargets(count, rng);
+  const years = buildYearPairTargets(count, rng, isMobile);
+  const heart = buildClassicInflatedHeartTargets(count, rng, isMobile);
   const finaleHalo = buildFinaleOuterHalo(count, rng);
 
   const random = new Float32Array(count * 4);

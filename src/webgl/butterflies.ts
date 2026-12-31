@@ -58,6 +58,7 @@ const VERTEX_SHADER = /* glsl */ `
 const FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
   uniform sampler2D uWingMap;
+  uniform float uMobileGlow;
 
   varying vec2 vUv;
   varying float vColorMix;
@@ -65,15 +66,31 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec4 tex = texture2D(uWingMap, vUv);
-    if (tex.a < 0.06) discard;
 
     // Pha sắc cá nhân giữa hồng phấn & vàng champagne, giữ thân cánh rõ nét (0.76–0.92),
     // CHỈ mép cánh vàng champagne (vUv.x gần 1) chạm 1.08 để lấp lánh dịu qua HDR Bloom!
     vec3 pastelTint = mix(vec3(1.0, 0.88, 0.96), vec3(1.0, 0.96, 0.84), vColorMix * 0.55);
-    vec3 col = tex.rgb * pastelTint;
-
     float rim = smoothstep(0.68, 0.98, vUv.x);
     float twinkle = 0.5 + 0.5 * sin(uTime * 4.2 + vPhase * 7.0 + vUv.y * 12.0);
+
+    if (uMobileGlow > 0.5) {
+      // Mobile (0MB Bloom): tăng sáng cánh + vầng hào quang mềm smoothstep + AdditiveBlending
+      vec2 gUv = (vUv - vec2(0.46, 0.5)) * vec2(2.05, 2.05);
+      float radialGlow = 1.0 - smoothstep(0.18, 1.0, length(gUv));
+      float softHalo = radialGlow * radialGlow * (0.24 + 0.16 * twinkle);
+
+      float alpha = max(tex.a * 0.94, softHalo);
+      if (alpha < 0.015) discard;
+
+      vec3 wingCol = tex.rgb * pastelTint * mix(1.06, 1.46, rim * (0.5 + 0.5 * twinkle));
+      vec3 haloCol = mix(vec3(1.0, 0.62, 0.82), vec3(1.0, 0.89, 0.62), vColorMix * 0.55 + rim * 0.45);
+      vec3 col = mix(haloCol * 0.85, wingCol, smoothstep(0.05, 0.45, tex.a));
+      gl_FragColor = vec4(col, alpha);
+      return;
+    }
+
+    if (tex.a < 0.06) discard;
+    vec3 col = tex.rgb * pastelTint;
     float lift = mix(0.84, 1.08, rim * (0.55 + 0.45 * twinkle));
     col *= lift;
 
@@ -86,7 +103,7 @@ const FRAGMENT_SHADER = /* glsl */ `
  * - Đường cong Bezier cánh trên & cánh dưới mềm mại như cánh bướm thật (xóa sạch dáng đa giác vuông thô!)
  * - Chuyển màu hồng phấn → vàng champagne lấp lánh + vân cánh mảnh & đốm sao nhỏ.
  */
-function createButterflyWingTexture(): THREE.CanvasTexture {
+function createButterflyWingTexture(isMobile: boolean): THREE.CanvasTexture {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -209,9 +226,16 @@ function createButterflyWingTexture(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = true;
+  if (isMobile) {
+    // Tắt mipmaps trên mobile giảm 33% VRAM texture
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+  } else {
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+  }
   tex.needsUpdate = true;
   return tex;
 }
@@ -269,17 +293,18 @@ export interface ButterflySystem {
 }
 
 /**
- * 40–48 chú bướm 3D cánh bo cong duyên dáng bằng Canvas Texture trong suốt,
- * kích thước thanh thoát (~nhỏ hơn 20%), bay tự do khắp không gian và tránh rộng vùng giữa khi hiện Trái Tim 3D.
+ * 18 (mobile) – 48 (desktop) chú bướm 3D cánh bo cong duyên dáng bằng Canvas Texture trong suốt,
+ * bay tự do khắp không gian và tránh rộng vùng giữa khi hiện Trái Tim 3D.
  */
-export function createButterflySystem(count: number): ButterflySystem {
+export function createButterflySystem(count: number, isMobile = false): ButterflySystem {
   const geo = createWingQuadGeometry();
-  const wingTex = createButterflyWingTexture();
+  const wingTex = createButterflyWingTexture(isMobile);
 
   const phases = new Float32Array(count);
   const speeds = new Float32Array(count);
   const colorMixes = new Float32Array(count);
 
+  const scaleBoost = isMobile ? 1.14 : 1.0;
   const agents: ButterflyAgent[] = [];
   for (let i = 0; i < count; i++) {
     const phase = Math.random() * Math.PI * 2;
@@ -316,7 +341,7 @@ export function createButterflySystem(count: number): ButterflySystem {
       pos: new THREE.Vector3(cx + Math.sin(px) * ampX, cy + Math.sin(py) * ampY, cz + Math.cos(pz) * ampZ),
       vel: new THREE.Vector3(),
       // Gọn thanh thoát hơn ~20% so với bản cũ để không lấn át chủ thể
-      scale: 0.35 + Math.random() * 0.34,
+      scale: (0.35 + Math.random() * 0.34) * scaleBoost,
     });
   }
 
@@ -330,10 +355,11 @@ export function createButterflySystem(count: number): ButterflySystem {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    blending: THREE.NormalBlending,
+    blending: isMobile ? THREE.AdditiveBlending : THREE.NormalBlending,
     uniforms: {
       uTime: { value: 0 },
       uWingMap: { value: wingTex },
+      uMobileGlow: { value: isMobile ? 1.0 : 0.0 },
     },
   });
 

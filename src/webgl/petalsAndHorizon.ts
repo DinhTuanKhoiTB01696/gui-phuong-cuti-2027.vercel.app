@@ -98,14 +98,14 @@ const WATER_FRAGMENT = /* glsl */ `
 `;
 
 /** Hình cánh hoa anh đào / hoa hồng uốn cong tự nhiên 3D */
-function createPetalGeometry(): THREE.BufferGeometry {
+function createPetalGeometry(isMobile: boolean): THREE.BufferGeometry {
   const shape = new THREE.Shape();
   shape.moveTo(0, -0.09);
   shape.bezierCurveTo(0.08, -0.04, 0.09, 0.06, 0.02, 0.1);
   shape.quadraticCurveTo(0, 0.075, -0.02, 0.1);
   shape.bezierCurveTo(-0.09, 0.06, -0.08, -0.04, 0, -0.09);
 
-  const geo = new THREE.ShapeGeometry(shape, 5);
+  const geo = new THREE.ShapeGeometry(shape, isMobile ? 2 : 5);
   const pos = geo.getAttribute('position');
   // Tạo độ cong nhẹ của cánh hoa thật
   for (let i = 0; i < pos.count; i++) {
@@ -125,10 +125,10 @@ export interface PetalsAndHorizonSystem {
 
 export function createPetalsAndHorizon(isMobile: boolean): PetalsAndHorizonSystem {
   const group = new THREE.Group();
-  const count = isMobile ? 160 : 240;
+  const count = isMobile ? 65 : 240;
 
-  // 1) 240 cánh hoa anh đào & hoa hồng 3D bay lượn trong không gian sâu
-  const petalGeo = createPetalGeometry();
+  // 1) 65 (mobile) hoặc 240 (desktop) cánh hoa anh đào & hoa hồng 3D bay lượn trong không gian sâu
+  const petalGeo = createPetalGeometry(isMobile);
   const shades = new Float32Array(count);
   const agents: PetalAgent[] = [];
 

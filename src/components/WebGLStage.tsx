@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
@@ -29,8 +29,12 @@ interface WebGLStageProps {
 const MAX_ORBIT_YAW = THREE.MathUtils.degToRad(25);
 const MAX_ORBIT_PITCH = THREE.MathUtils.degToRad(14);
 
+function detectMobileDevice(): boolean {
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || window.innerWidth < 768;
+}
+
 /** Phông trời đêm toàn màn hình (#090410 đỉnh trời → #16071c chân trời), không bao giờ lộ mép khi xoay camera */
-function createNightSkyBackdrop() {
+function createNightSkyBackdrop(isMobile: boolean) {
   const geo = new THREE.PlaneGeometry(2, 2);
   const mat = new THREE.ShaderMaterial({
     depthWrite: false,
@@ -46,16 +50,28 @@ function createNightSkyBackdrop() {
         gl_Position = vec4(position.xy, 0.9999, 1.0);
       }
     `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uTopColor;
-      uniform vec3 uBottomColor;
-      varying vec2 vUv;
-      void main() {
-        float h = smoothstep(0.05, 0.88, vUv.y);
-        vec3 col = mix(uBottomColor, uTopColor, h);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
+    fragmentShader: isMobile
+      ? /* glsl */ `
+        uniform vec3 uTopColor;
+        uniform vec3 uBottomColor;
+        varying vec2 vUv;
+        void main() {
+          float h = smoothstep(0.05, 0.88, vUv.y);
+          vec3 col = mix(uBottomColor, uTopColor, h);
+          gl_FragColor = vec4(col, 1.0);
+          #include <colorspace_fragment>
+        }
+      `
+      : /* glsl */ `
+        uniform vec3 uTopColor;
+        uniform vec3 uBottomColor;
+        varying vec2 vUv;
+        void main() {
+          float h = smoothstep(0.05, 0.88, vUv.y);
+          vec3 col = mix(uBottomColor, uTopColor, h);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
@@ -72,7 +88,7 @@ function createNightSkyBackdrop() {
 
 /** Nền sao sâu trong cùng không gian Three.js */
 function createStarfield(isMobile: boolean) {
-  const count = isMobile ? 550 : 1000;
+  const count = isMobile ? 320 : 1000;
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
 
@@ -96,10 +112,10 @@ function createStarfield(isMobile: boolean) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const mat = new THREE.PointsMaterial({
-    size: 0.052,
+    size: isMobile ? 0.068 : 0.052,
     vertexColors: true,
     transparent: true,
-    opacity: 0.74,
+    opacity: 0.76,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
@@ -119,11 +135,12 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [contextLost, setContextLost] = useState(false);
 
   const engineRef = useRef<{
     scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
-    bloomPass: UnrealBloomPass;
+    bloomPass: UnrealBloomPass | null;
     skyBackdrop: ReturnType<typeof createNightSkyBackdrop>;
     particles: ReturnType<typeof createPortraitParticleSystem>;
     butterflies: ReturnType<typeof createButterflySystem>;
@@ -197,15 +214,40 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     const container = hostRef.current;
     if (!container) return;
 
-    const isMobile = window.innerWidth < 768 || /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
-    const particleCount = isMobile ? 42000 : 88000;
-    const butterflyCount = isMobile ? 40 : 48;
+    // ───────── ADAPTIVE PERFORMANCE TIER: MOBILE / iOS vs DESKTOP ─────────
+    const isMobile = detectMobileDevice();
+    const particleCount = isMobile ? 11500 : 88000;
+    const butterflyCount = isMobile ? 18 : 48;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
     const width = window.innerWidth;
     const height = window.innerHeight;
     const aspect = width / Math.max(1, height);
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    // Mobile: khóa cứng DPR <= 1.25 để tiết kiệm mạnh VRAM backbuffer trên màn Retina 3x của iPhone
+    const maxDpr = isMobile ? 1.25 : 2;
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, maxDpr);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer(
+        isMobile
+          ? {
+              antialias: false,
+              alpha: false,
+              powerPreference: 'default',
+              depth: true,
+              stencil: false,
+            }
+          : {
+              antialias: true,
+              alpha: false,
+              powerPreference: 'high-performance',
+            },
+      );
+    } catch {
+      setContextLost(true);
+      return;
+    }
 
     const scene = new THREE.Scene();
     const bgColor = new THREE.Color('#090410');
@@ -216,14 +258,8 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     const baseCamZ = isMobile ? 9.6 : 7.8;
     camera.position.set(0, 0.25, baseCamZ);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isMobile,
-      alpha: false,
-      powerPreference: 'high-performance',
-    });
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height);
-    // Chuẩn HDR Selective Bloom: ACESFilmic + exposure 1.0 + OutputPass sau UnrealBloomPass
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -232,33 +268,37 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     renderer.domElement.style.height = '100%';
     container.appendChild(renderer.domElement);
 
-    // UnrealBloomPass threshold = 1.05: chỉ pháo hoa HDR (2.4–3.2), đom đóm HDR (2.4) & viền cánh bướm (1.08) phát sáng
-    // Ảnh chân dung Phương (<= 0.92) giữ nguyên 100% sắc nét, ZERO lóa trắng!
-    const composer = new EffectComposer(renderer);
-    composer.setPixelRatio(pixelRatio);
-    composer.setSize(width, height);
-    const renderPass = new RenderPass(scene, camera);
-    const bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.62, 0.45, 1.05);
-    const outputPass = new OutputPass();
-    composer.addPass(renderPass);
-    composer.addPass(bloomPass);
-    composer.addPass(outputPass);
+    // Desktop: giữ nguyên EffectComposer + UnrealBloomPass (threshold 1.05) + OutputPass
+    // Mobile/iOS: KHÔNG khởi tạo EffectComposer/UnrealBloomPass (0MB RAM FBO), render thẳng bằng renderer.render()!
+    let composer: EffectComposer | null = null;
+    let bloomPass: UnrealBloomPass | null = null;
+    if (!isMobile) {
+      composer = new EffectComposer(renderer);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(width, height);
+      const renderPass = new RenderPass(scene, camera);
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(width, height), 0.62, 0.45, 1.05);
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+    }
 
-    const skyBackdrop = createNightSkyBackdrop();
+    const skyBackdrop = createNightSkyBackdrop(isMobile);
     scene.add(skyBackdrop.mesh);
 
     const starfield = createStarfield(isMobile);
     scene.add(starfield.points);
 
-    // Trạng thái hạt: 0 = 2026 | 1 = 2027 | 2 = Trái Tim 3D Taubin | 3 = Vầng sao ngoài Finale
-    const buffers = createInitialParticleBuffers(particleCount);
-    const particles = createPortraitParticleSystem(buffers, isMobile);
+    // Trạng thái hạt: 0 = 2026 | 1 = 2027 | 2 = Trái Tim 3D cổ điển | 3 = Vầng sao ngoài Finale
+    const buffers = createInitialParticleBuffers(particleCount, isMobile);
+    const particles = createPortraitParticleSystem(buffers, isMobile, pixelRatio);
     scene.add(particles.group);
 
-    const butterflies = createButterflySystem(butterflyCount);
+    const butterflies = createButterflySystem(butterflyCount, isMobile);
     scene.add(butterflies.mesh);
 
-    const fireworks = createFireworks3DSystem(isMobile);
+    const fireworks = createFireworks3DSystem(isMobile, pixelRatio);
     fireworks.setViewportAspect(aspect);
     fireworks.setPixelRatio(pixelRatio);
     scene.add(fireworks.group);
@@ -266,9 +306,10 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     const petalsHorizon = createPetalsAndHorizon(isMobile);
     scene.add(petalsHorizon.group);
 
-    // Vườn Hoa Hồng & Mẫu Đơn 3D thật dựng bằng Three.js (tự mọc, tự nở 3 tầng cánh, đung đưa, đom đóm HDR)
-    const garden = createGarden3DSystem(isMobile);
+    // Vườn Hoa Cẩm Tú Cầu 3D (Mobile: 16 cụm × 26 bông, curveSegments=3, MeshLambertMaterial; Desktop: 34 cụm × 56 bông)
+    const garden = createGarden3DSystem(isMobile, pixelRatio);
     garden.setViewportAspect(aspect);
+    garden.setPixelRatio(pixelRatio);
     scene.add(garden.group);
 
     const raycaster = new THREE.Raycaster();
@@ -349,7 +390,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
        * Kịch bản Grand Finale 2 giai đoạn điện ảnh:
        * - Giây 0: Bắn ngay lập tức loạt 3 quả pháo hoa 3D lớn (trái, phải, trên) + đàn bướm xoáy tụ
        * - Sau 1.8s: Tản hạt bụi sao ra vòng ngoài (z <= -0.95, r >= 3.25), fade-in ảnh gốc Phương khóa màu <= 0.92
-       *   (ZERO cháy trắng, 100% sắc nét!) + bắn thêm loạt 3 quả pháo hoa đa sắc rực trời!
+       *   + đại tiệc pháo hoa 5 giây (11 quả mượt mà trên mobile, 17 quả trên desktop)!
        */
       runFinaleSequence() {
         if (stateObj.finaleTimer !== null) {
@@ -360,13 +401,11 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
         stateObj.targetYaw = 0;
         stateObj.targetPitch = 0;
 
-        // Giây đầu tiên: bắn ngay 3 quả pháo hoa vệt sáng đa sắc ở trái, phải & phía trên
         stateObj.butterflies.setMode('finaleConverge');
         stateObj.fireworks.setDensity('finale');
         stateObj.fireworks.launchImmediateTriple(true);
         stateObj.morphTo(2, 1.75, 0.5);
 
-        // Sau 1.8s: mở ảnh Phương 100% sắc nét + hào quang tối dịu phía sau tách tóc + ĐẠI TIỆC PHÁO HOA 5 GIÂY (17 quả đa sắc!)
         stateObj.finaleTimer = window.setTimeout(() => {
           stateObj.butterflies.setMode('finaleFree');
           stateObj.morphTo(3, 1.85, 0.34);
@@ -492,22 +531,25 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       const w = window.innerWidth;
       const h = window.innerHeight;
       const asp = w / Math.max(1, h);
-      const pr = Math.min(window.devicePixelRatio || 1, 2);
-      const mobileNow = w < 768;
+      const pr = Math.min(window.devicePixelRatio || 1, maxDpr);
+      const mobileNow = isMobile || w < 768;
       stateObj.baseCamZ = mobileNow ? 9.6 : 7.8;
 
       camera.aspect = asp;
       camera.updateProjectionMatrix();
       renderer.setPixelRatio(pr);
       renderer.setSize(w, h);
-      composer.setPixelRatio(pr);
-      composer.setSize(w, h);
-      bloomPass.resolution.set(w, h);
+      if (composer && bloomPass) {
+        composer.setPixelRatio(pr);
+        composer.setSize(w, h);
+        bloomPass.resolution.set(w, h);
+      }
 
       particles.material.uniforms.uPixelRatio.value = pr;
       fireworks.setViewportAspect(asp);
       fireworks.setPixelRatio(pr);
       garden.setViewportAspect(asp);
+      garden.setPixelRatio(pr);
     };
     window.addEventListener('resize', onResize);
 
@@ -517,19 +559,23 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     let curYaw = 0;
     let curPitch = 0;
     let curHeartScale = 1;
-    let paused = false;
-
-    const onVisibility = () => {
-      paused = document.hidden;
-      if (!paused) lastTime = performance.now();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
+    let isContextLost = false;
 
     const lookCenter = new THREE.Vector3(0, 0.25, 0);
 
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
     const animate = (now: number) => {
+      if (disposed || isContextLost || document.visibilityState === 'hidden') {
+        rafId = 0;
+        return;
+      }
       rafId = requestAnimationFrame(animate);
-      if (paused) return;
 
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
@@ -545,7 +591,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       pu.uPointerVel.value.copy(pointerVel);
       pu.uPointerStrength.value = pointerStrength;
 
-      // Nhịp tim đập êm (lub-dub) + xoay 3D chậm khi hiển thị Trái Tim 3D Taubin (reading)
+      // Nhịp tim đập êm (lub-dub) + xoay 3D chậm khi hiển thị Trái Tim 3D cổ điển (reading)
       if (stateObj.stage === 'reading') {
         particles.group.rotation.y += dt * 0.34;
         if (!reducedMotion) {
@@ -602,14 +648,54 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       garden.update(elapsed, dt);
       starfield.points.rotation.y = elapsed * 0.008;
 
-      composer.render();
+      if (composer) {
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     };
 
-    rafId = requestAnimationFrame(animate);
+    const startLoop = () => {
+      if (rafId || disposed || isContextLost || document.visibilityState === 'hidden') return;
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(animate);
+    };
+
+    // Tạm dừng hoàn toàn requestAnimationFrame khi tab bị ẩn để tránh tốn pin & bị iOS WebKit kill ngầm
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        stopLoop();
+      } else {
+        startLoop();
+      }
+    };
+    const onPageHide = () => stopLoop();
+    const onPageShow = () => startLoop();
+
+    // Bắt sự kiện webglcontextlost: chặn Safari crash trắng trang và chuyển sang nền trời sao CSS lung linh
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      isContextLost = true;
+      stopLoop();
+      if (stateObj.finaleTimer !== null) {
+        window.clearTimeout(stateObj.finaleTimer);
+        stateObj.finaleTimer = null;
+      }
+      renderer.domElement.style.display = 'none';
+      engineRef.current = null;
+      setContextLost(true);
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost, false);
+
+    startLoop();
 
     return () => {
       disposed = true;
-      cancelAnimationFrame(rafId);
+      stopLoop();
       if (stateObj.finaleTimer !== null) window.clearTimeout(stateObj.finaleTimer);
 
       gsap.killTweensOf(particles.material.uniforms.uMorph);
@@ -618,7 +704,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       gsap.killTweensOf(particles.portraitMesh.material);
       gsap.killTweensOf(particles.portraitMesh.scale);
       gsap.killTweensOf(particles.auraMesh.material.uniforms.uOpacity);
-      gsap.killTweensOf(bloomPass);
+      if (bloomPass) gsap.killTweensOf(bloomPass);
       gsap.killTweensOf(bgColor);
 
       window.removeEventListener('resize', onResize);
@@ -628,6 +714,9 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       window.removeEventListener('pointercancel', onPointerUp);
       document.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
 
       skyBackdrop.dispose();
       starfield.dispose();
@@ -637,8 +726,8 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       petalsHorizon.dispose();
       garden.dispose();
 
-      bloomPass.dispose();
-      composer.dispose();
+      bloomPass?.dispose();
+      composer?.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -687,9 +776,11 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
           }
         },
       });
-      // Giữ threshold luôn cố định ở 1.05 để ảnh Phương tuyệt đối không bao giờ lóa trắng
-      eng.bloomPass.threshold = 1.05;
-      gsap.to(eng.bloomPass, { strength: bloomStrength, duration: 1.0, ease: 'power2.out' });
+      if (eng.bloomPass) {
+        // Giữ threshold luôn cố định ở 1.05 để ảnh Phương tuyệt đối không bao giờ lóa trắng
+        eng.bloomPass.threshold = 1.05;
+        gsap.to(eng.bloomPass, { strength: bloomStrength, duration: 1.0, ease: 'power2.out' });
+      }
       eng.waterGlow = waterGlow;
     };
 
@@ -741,6 +832,21 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       ref={hostRef}
       className="fixed inset-0 z-0 h-[100dvh] w-full overflow-hidden touch-none"
       aria-hidden
-    />
+    >
+      {contextLost && (
+        <div className="starry-fallback absolute inset-0 flex items-center justify-center overflow-hidden">
+          <div className="starry-layer starry-layer-a" />
+          <div className="starry-layer starry-layer-b" />
+          <div className="starry-nebula" />
+          {stage === 'finale' && (
+            <img
+              src="/art/phuong-particle-portrait.png"
+              alt=""
+              className="relative z-10 max-h-[62dvh] max-w-[78vw] object-contain drop-shadow-[0_0_32px_rgba(255,158,199,0.35)]"
+            />
+          )}
+        </div>
+      )}
+    </div>
   );
 });
