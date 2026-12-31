@@ -193,26 +193,34 @@
     background-size: 9px 16px;
     background-repeat: repeat-y;
   }
-  /* Đường kẻ ngang mảnh căn khít line-height font Mali 500 dễ đọc, mực đậm #2F2024 */
+  /* Đường kẻ ngang mảnh căn khít line-height font Mali 14.5–15px gọn gàng vừa 1 khung màn hình */
   .heartpost-lined {
     font-family: var(--font-hand);
     font-weight: 500;
-    font-size: 15.5px;
-    line-height: 32px;
+    font-size: 14.5px;
+    line-height: 24px;
     color: #2f2024;
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0px,
-      transparent 31px,
-      rgba(154, 108, 120, 0.25) 31px,
-      rgba(154, 108, 120, 0.25) 32px
+      transparent 23px,
+      rgba(154, 108, 120, 0.22) 23px,
+      rgba(154, 108, 120, 0.22) 24px
     );
-    background-position: 0 3px;
+    background-position: 0 2px;
   }
   @media (min-width: 640px) {
     .heartpost-lined {
-      font-size: 16px;
-      line-height: 32px;
+      font-size: 15px;
+      line-height: 25px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 24px,
+        rgba(154, 108, 120, 0.22) 24px,
+        rgba(154, 108, 120, 0.22) 25px
+      );
+      background-position: 0 2px;
     }
   }
   /* Túi phong bì hồng phấn pastel gấp mép tam giác 3D */
@@ -342,26 +350,25 @@
   }
 
   .hl-sweep {
-    color: #7c1846;
+    background-color: transparent;
+    color: #9d174d;
     font-weight: 600;
-    padding: 0.02em 0.2em;
-    border-radius: 0.3em 0.16em;
+    padding: 0.04em 0.25em;
+    border-radius: 0.28em;
     background-image: linear-gradient(
       102deg,
-      rgba(255, 179, 211, 0.16) 0%,
-      rgba(255, 158, 196, 0.56) 12%,
-      rgba(255, 190, 216, 0.48) 88%,
-      rgba(255, 179, 211, 0.16) 100%
+      rgba(253, 231, 240, 0.78) 0%,
+      rgba(253, 231, 240, 0.85) 100%
     );
     background-repeat: no-repeat;
-    background-position: left 82%;
-    background-size: 0% 60%;
+    background-position: left center;
+    background-size: 0% 100%;
     -webkit-box-decoration-break: clone;
     box-decoration-break: clone;
     transition: background-size 0.85s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .hl-sweep.is-lit {
-    background-size: 100% 60%;
+    background-size: 100% 100%;
   }
 
   /* Tem răng cưa & dấu mộc hồng */

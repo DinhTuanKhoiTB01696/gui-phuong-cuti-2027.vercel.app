@@ -142,6 +142,7 @@ export interface Fireworks3DSystem {
   setPixelRatio: (pr: number) => void;
   burstAt: (x: number, y: number, z: number, kind?: BurstKind, paletteIdx?: number) => void;
   launchImmediateTriple: (frameCenter?: boolean) => void;
+  launchFinaleBarrage: () => void;
   launchGrandSalvo: (count?: number, frameCenter?: boolean) => void;
   launchHeartSalvo: (count?: number) => void;
   update: (time: number, dt: number) => void;
@@ -488,6 +489,54 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     });
   };
 
+  /**
+   * ĐẠI TIỆC PHÁO HOA 5 GIÂY LIÊN HOÀN NGAY KHI ẢNH PHƯƠNG HIỆN RA:
+   * - Bắn tổng cộng 17 quả pháo hoa 3D lớn đa sắc trong trọn 5.0 giây (cách nhau 0.26–0.34s/quả)
+   * - Luân phiên trái – phải – đỉnh đầu (tuyệt đối tránh vùng khuôn mặt & bó hoa Phương ở giữa)
+   * - Đủ 4 kiểu rực rỡ: Trái Tim 3D (hồng), Liễu Rủ Vàng Champagne, Vòng Kép Hồng-Tím, Cúc Tròn Xanh Ngọc-Vàng Kim
+   * - Sau 5s cao trào, tự động nối tiếp nhịp đều 0.9–1.2s/quả liên tục không dừng!
+   */
+  const launchFinaleBarrage = () => {
+    const barragePlan: Array<{ zone: 'left' | 'right' | 'top'; kind: BurstKind; pal: number }> = [
+      { zone: 'left', kind: 'heart', pal: 1 },        // Trái Tim 3D Hồng Magenta
+      { zone: 'right', kind: 'willow', pal: 0 },      // Liễu Rủ Vàng Champagne
+      { zone: 'top', kind: 'doubleRing', pal: 2 },    // Vòng Kép Tím Oải Hương - Hồng
+      { zone: 'left', kind: 'chrysanthemum', pal: 3 },// Cúc Tròn Xanh Băng Ngọc
+      { zone: 'right', kind: 'heart', pal: 1 },       // Trái Tim 3D Hồng
+      { zone: 'top', kind: 'willow', pal: 0 },        // Liễu Rủ Vàng Champagne
+      { zone: 'left', kind: 'doubleRing', pal: 4 },   // Vòng Kép San Hô - Vàng Kim
+      { zone: 'right', kind: 'chrysanthemum', pal: 3 },
+      { zone: 'top', kind: 'heart', pal: 1 },
+      { zone: 'left', kind: 'willow', pal: 0 },
+      { zone: 'right', kind: 'doubleRing', pal: 2 },
+      { zone: 'top', kind: 'chrysanthemum', pal: 4 },
+      { zone: 'left', kind: 'heart', pal: 1 },
+      { zone: 'right', kind: 'willow', pal: 0 },
+      { zone: 'top', kind: 'doubleRing', pal: 2 },
+      { zone: 'left', kind: 'chrysanthemum', pal: 3 },
+      { zone: 'right', kind: 'heart', pal: 1 },
+    ];
+
+    let offsetMs = 0;
+    barragePlan.forEach((item, idx) => {
+      const fireAt = offsetMs;
+      offsetMs += 265 + ((idx * 37) % 75); // 265–339ms/quả → tổng ~5.0 giây liên hoàn!
+      schedule(() => {
+        if (idx < 3 || idx % 2 === 0) {
+          // Nổ trực tiếp không delay để mật độ 5 giây dày rực rỡ tức thì
+          const p = pickTargetCoords(item.zone, true);
+          burstAt(p.x, p.y, p.z, item.kind, item.pal);
+        } else {
+          // Xen kẽ tên lửa vút lên nổ tung tạo nhịp sống động 3D
+          launchRocket(true, item.zone, item.kind, item.pal);
+        }
+      }, fireAt);
+    });
+
+    // Giữ nhịp tự động tiếp nối ngay sau 5 giây cao trào (không ngắt quãng)
+    nextAutoIn = 5.25;
+  };
+
   /** Bắn loạt đại tiệc 5 quả pháo hoa đa sắc phủ khắp bầu trời phía sau Phương */
   const launchGrandSalvo = (count = 5, frameCenter = true) => {
     const zones: Array<'left' | 'right' | 'top'> = ['left', 'right', 'top', 'left', 'right'];
@@ -593,13 +642,13 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     const shiftTrail = trailAccum >= 0.019;
     if (shiftTrail) trailAccum = trailAccum % 0.019;
 
-    // Tự động bắn pháo hoa đều đặn (ở Finale mỗi 0.75–1.15 giây 1 quả, tránh vùng mặt Phương)
+    // Tự động bắn pháo hoa đều đặn (sau đợt 5s Finale, giữ đều 0.9–1.2s/quả liên tục!)
     nextAutoIn -= dt;
     if (nextAutoIn <= 0) {
       launchRocket(density === 'finale');
       nextAutoIn =
         density === 'finale'
-          ? rand(0.75, 1.15)
+          ? rand(0.9, 1.2)
           : density === 'reading'
             ? rand(2.0, 3.0)
             : rand(0.95, 1.55);
@@ -837,6 +886,7 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     setPixelRatio,
     burstAt,
     launchImmediateTriple,
+    launchFinaleBarrage,
     launchGrandSalvo,
     launchHeartSalvo,
     update,

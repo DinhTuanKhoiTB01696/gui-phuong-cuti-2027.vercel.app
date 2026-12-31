@@ -2,9 +2,9 @@
  * Tạo dữ liệu các bộ BufferAttribute cho tập hạt GPU trong không gian 3D:
  * - aPos2026 / aColor2026: Chữ "2 0 2 6" (màn Intro) + dải ngân hà xoáy 3D
  * - aPos2027 / aColor2027: Chữ "2 0 2 7" (biến hình 3D từ 2026, số 6 xoáy thành 7)
- * - aPosHeart / aColorHeart / aHeartNormal: Trái Tim 3D Taubin SẮC NÉT CĂNG KHỐI
- *   (85% hạt chiếu chuẩn lên bề mặt vỏ f(x,y,z)=0 bằng Newton-Raphson + 15% lõi hồng rực,
- *   kèm vector pháp tuyến 3D thật cho hiệu ứng Fresnel rim glow + HDR champagne 1.22–1.38!)
+ * - aPosHeart / aColorHeart / aHeartNormal: TRÁI TIM CỔ ĐIỂN BƠM PHỒNG 3D (Classic Parametric Inflated Heart)
+ *   với 2 thùy trên tròn căng, khe rãnh chữ V sâu sắc nét ở đỉnh & chóp nhọn cân đối ở đáy,
+ *   lấy mẫu đều theo độ dài cung (arc-length uniform) để không bị dồn cụm hay tạo đường kẻ gắt!
  * - aPosPortrait / aColorPortrait: Vầng sao ngoài xa (r >= 3.25, z <= -0.95) ở Finale
  * - aRandom: Vector nhiễu 3D + pha cá nhân
  */
@@ -69,11 +69,7 @@ function sampleGlyphPoints(chars: Array<{ ch: string; xFrac: number }>): Array<[
   return pts;
 }
 
-/**
- * Tạo đồng bộ cặp `2026` & `2027`:
- * - Phần "2 0 2" giữ chung điểm neo
- * - Riêng chữ số "6" biến hình 3D xoáy mạnh sang chữ số "7" rực sáng
- */
+/** Tạo đồng bộ cặp `2026` & `2027` */
 function buildYearPairTargets(count: number, rng: () => number) {
   const pos2026 = new Float32Array(count * 3);
   const col2026 = new Float32Array(count * 3);
@@ -176,118 +172,155 @@ function buildYearPairTargets(count: number, rng: () => number) {
 }
 
 /**
- * Trái Tim 3D Taubin SÁNG RÕ, CĂNG KHỐI & NỔI BẬT (HẾT LU MỜ):
- * - 85% hạt bám chặt đúng bề mặt vỏ cong f(x,y,z)=0 bằng 3 bước Newton-Raphson → đường viền & khối căng sắc nét tuyệt đối
- * - 15% hạt lấp lánh bên trong lõi (hồng cánh sen rực #ff3b8d)
- * - Xuất thêm `normal` (pháp tuyến vỏ 3D thật) để Vertex Shader tính hiệu ứng Fresnel Rim Glow màu vàng hồng champagne HDR 1.22–1.38!
+ * TRÁI TIM CỔ ĐIỂN BƠM PHỒNG 3D (Classic Parametric Inflated Heart):
+ * - Đường bao chuẩn: hx(t) = 16*sin³(t), hy(t) = 13*cos(t) - 5*cos(2t) - 2*cos(3t) - cos(4t)
+ *   → 2 thùy trên tròn căng rõ rệt, khe rãnh chữ V sâu sắc nét ở đỉnh, chóp nhọn cân đối ở đáy!
+ * - Lấy mẫu đều theo độ dài cung (arc-length LUT 512 điểm) để phân bố hạt mịn mượt không bị vón cục.
+ * - Khối phồng 3D (pillow-inflated): z = ± thickness * sqrt(max(0, 1 - u²)) * scaleZ
+ *   (80% hạt nằm trên vỏ phồng & viền ngoài cực rõ nét + 20% phủ đều bên trong lõi)
+ * - Xuất pháp tuyến 3D chuẩn cho hiệu ứng Fresnel rim glow hồng-vàng champagne!
  */
-function buildTaubinHeartTargets(count: number, rng: () => number) {
+function buildClassicInflatedHeartTargets(count: number, rng: () => number) {
   const pos = new Float32Array(count * 3);
   const col = new Float32Array(count * 3);
   const normal = new Float32Array(count * 3);
 
-  const shellTarget = Math.floor(count * 0.85);
-  const scale = 2.12;
+  const heartX = (t: number) => 16 * Math.pow(Math.sin(t), 3);
+  const heartY = (t: number) =>
+    13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
 
-  const evalTaubin = (x: number, y: number, z: number) => {
-    const a = x * x + 2.25 * y * y + z * z - 1.0;
-    const z3 = z * z * z;
-    return a * a * a - x * x * z3 - 0.1125 * y * y * z3;
+  // Bảng tra cứu độ dài cung (512 điểm) cho phân bố hạt cực đều quanh toàn bộ đường tim
+  const LUT_N = 512;
+  const lutT = new Float32Array(LUT_N + 1);
+  const lutLen = new Float32Array(LUT_N + 1);
+  let totalLen = 0;
+  let prevX = heartX(0);
+  let prevY = heartY(0);
+  lutT[0] = 0;
+  lutLen[0] = 0;
+  for (let i = 1; i <= LUT_N; i++) {
+    const t = (i / LUT_N) * Math.PI * 2;
+    const cx = heartX(t);
+    const cy = heartY(t);
+    totalLen += Math.hypot(cx - prevX, cy - prevY);
+    lutT[i] = t;
+    lutLen[i] = totalLen;
+    prevX = cx;
+    prevY = cy;
+  }
+
+  const sampleUniformT = () => {
+    const target = rng() * totalLen;
+    let lo = 0;
+    let hi = LUT_N;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (lutLen[mid] < target) lo = mid + 1;
+      else hi = mid;
+    }
+    const idx = Math.max(1, lo);
+    const segLen = lutLen[idx] - lutLen[idx - 1];
+    const frac = segLen > 1e-6 ? (target - lutLen[idx - 1]) / segLen : 0;
+    return lutT[idx - 1] + (lutT[idx] - lutT[idx - 1]) * frac;
   };
 
-  let shellFilled = 0;
-  let coreFilled = shellTarget;
-  let guard = 0;
-  const maxIter = count * 28;
+  // Tỷ lệ vừa đẹp giữa khung hình (2 thùy trên tròn rõ, không chạm thanh StepBadge trên cùng)
+  const scaleXY = 0.148;
+  const scaleZ = 1.18;
+  const centerYOffset = 0.42; // dịch tâm lên nhẹ, đáy nhọn vẫn trên vườn cẩm tú cầu & đỉnh dưới StepBadge
 
-  while ((shellFilled < shellTarget || coreFilled < count) && guard < maxIter) {
-    guard++;
-    let x = (rng() * 2 - 1) * 1.24;
-    let y = (rng() * 2 - 1) * 0.78;
-    let z = (rng() * 2 - 1) * 1.28;
-    const val = evalTaubin(x, y, z);
+  // 80% trên vỏ phồng 3D (48% tập trung sát viền 0.78..1.0 cho đường nét cực rõ + 32% mặt vỏ phồng trước/sau),
+  // 20% phủ đều bên trong lõi khối
+  const rimEnd = Math.floor(count * 0.48);
+  const surfaceEnd = Math.floor(count * 0.8);
 
-    // 85% hạt bám sát vỏ bề mặt: lấy mẫu dải gần mặt vỏ rồi chiếu chuẩn lên f(x,y,z) = 0 bằng Newton-Raphson
-    if (shellFilled < shellTarget && val >= -0.14 && val <= 0.12) {
-      let valid = true;
-      let gx = 0;
-      let gy = 0;
-      let gz = 0;
+  for (let i = 0; i < count; i++) {
+    const i3 = i * 3;
+    const t = sampleUniformT();
+    const bx = heartX(t);
+    const by = heartY(t);
 
-      for (let step = 0; step < 3; step++) {
-        const a = x * x + 2.25 * y * y + z * z - 1.0;
-        const z2 = z * z;
-        const z3 = z2 * z;
-        const f = a * a * a - x * x * z3 - 0.1125 * y * y * z3;
-        const a2 = a * a;
-        gx = 6 * a2 * x - 2 * x * z3;
-        gy = 13.5 * a2 * y - 0.225 * y * z3;
-        gz = 6 * a2 * z - 3 * x * x * z2 - 0.3375 * y * y * z2;
-        const gSq = gx * gx + gy * gy + gz * gz;
-        if (gSq < 1e-6) {
-          valid = false;
-          break;
-        }
-        const delta = Math.max(-0.18, Math.min(0.18, f / gSq));
-        x -= gx * delta;
-        y -= gy * delta;
-        z -= gz * delta;
-      }
+    // Đạo hàm đường bao → vector pháp tuyến 2D hướng ra ngoài
+    const dx = 48 * Math.sin(t) * Math.sin(t) * Math.cos(t);
+    const dy = -13 * Math.sin(t) + 10 * Math.sin(2 * t) + 6 * Math.sin(3 * t) + 4 * Math.sin(4 * t);
+    const dLen = Math.hypot(dx, dy) || 1;
+    // Do đường bao đi theo chiều kim đồng hồ quanh tâm: (dy, -dx) hướng ra ngoài
+    let outX = dy / dLen;
+    let outY = -dx / dLen;
+    // Đảm bảo hướng ra ngoài tại vùng khe chữ V
+    if (outX * bx + outY * by < 0 && Math.abs(bx) > 1.5) {
+      outX = -outX;
+      outY = -outY;
+    }
 
-      if (!valid || Math.abs(evalTaubin(x, y, z)) > 0.015) continue;
+    let u: number;
+    let z: number;
+    let isShell = true;
+    const signZ = rng() < 0.5 ? 1 : -1;
 
-      const gLen = Math.hypot(gx, gy, gz) || 1;
-      const wnx = gx / gLen;
-      const wny = gz / gLen;
-      const wnz = gy / gLen;
+    if (i < rimEnd) {
+      // Sát viền ngoài u ∈ [0.78, 1.0]: vẽ rõ đường nét 2 thùy trên, khe V sâu & mũi nhọn đáy
+      u = 0.78 + Math.pow(rng(), 0.65) * 0.22;
+      const dome = Math.sqrt(Math.max(0, 1 - u * u));
+      // Độ phồng dày nhẹ hơn một chút gần mũi nhọn để dáng tim thanh thoát
+      const lobeFullness = 0.78 + 0.26 * Math.max(0, Math.min(1, (by + 12) / 24));
+      z = signZ * dome * lobeFullness * scaleZ + (rng() - 0.5) * 0.04;
+    } else if (i < surfaceEnd) {
+      // Vỏ phồng mặt trước & sau u ∈ [0.06, 0.84] với trọng số diện tích sqrt(rng)
+      u = 0.06 + Math.sqrt(rng()) * 0.78;
+      const dome = Math.sqrt(Math.max(0, 1 - u * u));
+      const lobeFullness = 0.82 + 0.24 * Math.max(0, Math.min(1, (by + 12) / 24));
+      z = signZ * dome * lobeFullness * scaleZ + (rng() - 0.5) * 0.055;
+    } else {
+      // 20% phủ đều bên trong lõi thể tích 3D
+      isShell = false;
+      u = Math.sqrt(rng()) * 0.92;
+      const maxZ = Math.sqrt(Math.max(0, 1 - u * u)) * scaleZ * 0.88;
+      z = (rng() * 2 - 1) * maxZ;
+    }
 
-      // Rất mảnh độ dày hữu cơ (±0.016) để vỏ tim cực đặc, căng tròn, không có vệt kẻ dọc x=0
-      const jitter = (rng() - 0.5) * 0.032;
-      const idx = shellFilled++;
-      const i3 = idx * 3;
+    // Nhiễu vi mô cực nhỏ xóa hoàn toàn mọi vệt tia xuyên tâm
+    const jitterX = (rng() - 0.5) * 0.036;
+    const jitterY = (rng() - 0.5) * 0.036;
+    const wx = u * bx * scaleXY + jitterX;
+    const wy = u * by * scaleXY + centerYOffset + jitterY;
+    const wz = z - 0.35;
 
-      pos[i3] = (x + wnx * jitter) * scale;
-      pos[i3 + 1] = (z + wny * jitter) * scale + 0.26;
-      pos[i3 + 2] = (y + wnz * jitter) * scale - 0.35;
+    pos[i3] = wx;
+    pos[i3 + 1] = wy;
+    pos[i3 + 2] = wz;
 
-      normal[i3] = wnx;
-      normal[i3 + 1] = wny;
-      normal[i3 + 2] = wnz;
+    if (isShell) {
+      // Pháp tuyến 3D mượt trên bề mặt khối phồng → Fresnel rim glow rực quanh viền tim!
+      const nz = signZ * Math.sqrt(Math.max(0.05, 1 - u * u * 0.92));
+      const nLen = Math.hypot(outX * u, outY * u, nz) || 1;
+      normal[i3] = (outX * u) / nLen;
+      normal[i3 + 1] = (outY * u) / nLen;
+      normal[i3 + 2] = nz / nLen;
 
-      // Đổ màu 3D có chiều sâu: hồng cánh sen #ff3b8d → mặt nổi hồng pastel #ff99cc → đỉnh cong vàng hồng #ffd6e8
-      // #ff3b8d = (1.0, 0.231, 0.553) | #ff99cc = (1.0, 0.6, 0.8) | #ffd6e8 = (1.0, 0.839, 0.91)
-      const faceFront = Math.max(0, Math.min(1, 0.45 + wnz * 0.55));
-      const upperLobe = Math.max(0, Math.min(1, (z - 0.05) * 1.05));
-      const midMix = 0.25 + faceFront * 0.65;
+      // Gradient 3D rực rỡ: lõi/mép sâu hồng cánh sen #ff3b8d → mặt phồng hồng pastel #ff99cc → đỉnh 2 thùy ánh vàng hồng #ffd6e8
+      const lobeHeight = Math.max(0, Math.min(1, (by + 8) / 20));
+      const rimFactor = Math.max(0, Math.min(1, (u - 0.5) / 0.5));
+      const bodyMix = 0.28 + (1 - rimFactor * 0.45) * 0.55;
 
       let r = 1.0;
-      let g = 0.231 * (1 - midMix) + 0.6 * midMix;
-      let b = 0.553 * (1 - midMix) + 0.8 * midMix;
+      let g = 0.231 * (1 - bodyMix) + 0.6 * bodyMix;
+      let b = 0.553 * (1 - bodyMix) + 0.8 * bodyMix;
 
-      const crest = Math.min(0.85, upperLobe * (0.45 + Math.max(0, wny) * 0.55));
+      const crest = Math.min(0.85, lobeHeight * (0.35 + rimFactor * 0.55));
       g = g * (1 - crest) + 0.839 * crest;
       b = b * (1 - crest) + 0.91 * crest;
 
       col[i3] = r;
       col[i3 + 1] = g;
       col[i3 + 2] = b;
-      continue;
-    }
-
-    // 15% hạt lấp lánh bên trong lõi (hồng cánh sen rực #ff3b8d)
-    if (coreFilled < count && val < -0.05) {
-      const idx = coreFilled++;
-      const i3 = idx * 3;
-      pos[i3] = x * scale;
-      pos[i3 + 1] = z * scale + 0.26;
-      pos[i3 + 2] = y * scale - 0.35;
-
-      // Pháp tuyến = 0 báo hiệu hạt lõi (không kích Fresnel rim mạnh như vỏ ngoài)
+    } else {
+      // Hạt lõi hồng cánh sen rực
       normal[i3] = 0;
       normal[i3 + 1] = 0;
       normal[i3 + 2] = 0;
 
-      const coreGlow = 0.85 + rng() * 0.25;
+      const coreGlow = 0.88 + rng() * 0.24;
       col[i3] = 1.0 * coreGlow;
       col[i3 + 1] = 0.231 * coreGlow;
       col[i3 + 2] = 0.553 * coreGlow;
@@ -335,7 +368,7 @@ function buildFinaleOuterHalo(count: number, rng: () => number) {
 export function createInitialParticleBuffers(count: number): ParticleBuffers {
   const rng = seededRng(20270101);
   const years = buildYearPairTargets(count, rng);
-  const heart = buildTaubinHeartTargets(count, rng);
+  const heart = buildClassicInflatedHeartTargets(count, rng);
   const finaleHalo = buildFinaleOuterHalo(count, rng);
 
   const random = new Float32Array(count * 4);

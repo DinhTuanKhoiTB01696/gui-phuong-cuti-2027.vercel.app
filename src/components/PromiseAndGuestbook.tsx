@@ -80,7 +80,8 @@ export function PromiseAndGuestbook({ onOpenFinale, onCelebrate3D }: PromiseAndG
             Chốt kèo 2027 nha người đẹp?
           </h2>
           <p className="mt-3 font-hand text-[16px] font-medium leading-[1.8] text-[#2f2024] sm:text-[17px]">
-            Năm 2027 tiếp tục đồng hành & đi chơi một nơi thật xa cùng tui tiếp nha người đẹp? 🥺🩷
+            Năm 2027 tiếp tục đồng hành &amp; đi chơi một nơi thật xa cùng tui tiếp nha{' '}
+            <span className="whitespace-nowrap">người đẹp? 🥺🩷</span>
           </p>
 
           {accepted ? (

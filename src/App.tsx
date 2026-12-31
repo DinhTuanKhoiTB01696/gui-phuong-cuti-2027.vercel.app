@@ -198,8 +198,8 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            className={`relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-3 pb-28 pt-14 sm:px-6 ${
-              activeTab === 'letter' ? 'sm:pt-12' : 'pt-16'
+            className={`relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-3 pb-20 sm:px-6 ${
+              activeTab === 'letter' ? 'pt-3 sm:pt-4' : 'pt-4 sm:pt-6'
             }`}
           >
             {activeTab === 'letter' && (

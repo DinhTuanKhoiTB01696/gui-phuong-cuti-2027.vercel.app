@@ -75,11 +75,10 @@ function SpotifyPolaroidCluster() {
   return (
     <div
       data-no-sky
-      className="relative z-30 mt-5 self-start sm:fixed sm:bottom-20 sm:left-5 sm:mt-0 xl:bottom-6 xl:left-6"
+      className="relative z-30 mt-4 hidden self-start lg:fixed lg:bottom-5 lg:left-5 lg:mt-0 lg:block"
     >
-      <div className="relative pt-14 pl-2">
-        {/* Tấm ảnh Polaroid mini kẹp ló phía trên bên trái */}
-        <div className="absolute left-3 top-0 z-10 w-[86px] -rotate-[7deg] rounded-[3px] bg-white p-1.5 pb-4 shadow-[0_12px_22px_-10px_rgba(36,8,18,0.55)] sm:w-[96px]">
+      <div className="relative pt-12 pl-2">
+        <div className="absolute left-3 top-0 z-10 w-[82px] -rotate-[7deg] rounded-[3px] bg-white p-1.5 pb-3.5 shadow-[0_12px_22px_-10px_rgba(36,8,18,0.55)]">
           <div className="relative aspect-square w-full overflow-hidden rounded-[2px] bg-gradient-to-b from-[#2b1422] via-[#3c1b2e] to-[#582940]">
             <img
               src={polaroidSrc}
@@ -94,19 +93,17 @@ function SpotifyPolaroidCluster() {
           <p className="mt-1 text-center font-script text-[11px] font-bold leading-none text-[#8f2454]">Mỹ Phương</p>
         </div>
 
-        {/* 2 miếng băng keo giấy màu hồng dán chéo góc */}
         <span
           aria-hidden
-          className="washi-pink pointer-events-none absolute -left-1 top-11 z-30 h-4 w-12 -rotate-[34deg]"
+          className="washi-pink pointer-events-none absolute -left-1 top-9 z-30 h-3.5 w-11 -rotate-[34deg]"
         />
         <span
           aria-hidden
-          className="washi-pink pointer-events-none absolute -right-2 bottom-2 z-30 h-4 w-12 -rotate-[28deg]"
+          className="washi-pink pointer-events-none absolute -right-2 bottom-2 z-30 h-3.5 w-11 -rotate-[28deg]"
         />
 
-        {/* Thẻ nhạc mini kiểu Spotify đồng bộ trực tiếp với <audio> */}
-        <div className="spotify-mini relative z-20 flex w-[238px] items-center gap-3 rounded-2xl p-2.5 pr-3 sm:w-[258px]">
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg">
+        <div className="spotify-mini relative z-20 flex w-[236px] items-center gap-3 rounded-2xl p-2 pr-3">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg">
             <img
               src="/art/card-bg-fireworks.jpg"
               alt="golden hour — JVKE"
@@ -117,9 +114,9 @@ function SpotifyPolaroidCluster() {
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate font-ui text-[13px] font-semibold leading-tight text-paper">golden hour</p>
-            <p className="mt-0.5 truncate font-ui text-[11px] text-paper/65">JVKE</p>
-            <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
+            <p className="truncate font-ui text-[12.5px] font-semibold leading-tight text-paper">golden hour</p>
+            <p className="mt-0.5 truncate font-ui text-[10.5px] text-paper/65">JVKE</p>
+            <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
               <motion.div
                 className="h-full rounded-full bg-gradient-to-r from-[#ff9ec4] to-[#ffd88a]"
                 animate={playing ? { width: ['22%', '86%', '48%', '94%', '22%'] } : { width: '34%' }}
@@ -133,12 +130,12 @@ function SpotifyPolaroidCluster() {
             onClick={() => audioEngine.toggle()}
             aria-label={playing ? 'Tạm dừng golden hour' : 'Phát golden hour'}
             aria-pressed={playing}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-paper text-[#1b0e15] shadow-md transition hover:scale-105 active:scale-95"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-paper text-[#1b0e15] shadow-md transition hover:scale-105 active:scale-95"
           >
             {playing ? (
-              <Pause className="h-4 w-4 fill-current" strokeWidth={2} />
+              <Pause className="h-3.5 w-3.5 fill-current" strokeWidth={2} />
             ) : (
-              <Play className="ml-0.5 h-4 w-4 fill-current" strokeWidth={2} />
+              <Play className="ml-0.5 h-3.5 w-3.5 fill-current" strokeWidth={2} />
             )}
           </button>
         </div>
@@ -147,17 +144,17 @@ function SpotifyPolaroidCluster() {
   );
 }
 
-/* ───────────── Tờ thư viết tay răng cưa lồng phong bì hồng phấn + Stickers Noel dễ thương (mặt 0°) ───────────── */
+/* ───────────── Tờ thư viết tay răng cưa lồng phong bì hồng phấn — Vừa gọn 1 khung màn hình (mặt 0°) ───────────── */
 function HeartpostLetterFace() {
   return (
     <div className="letter-shell relative mx-auto w-full select-none">
-      {/* Tờ thư giấy kem đục 100% (#FAF4E8) có viền răng cưa tem thư 3 cạnh */}
-      <div className="relative z-20 mx-[4%] -mb-14 flex flex-col sm:mx-[5%] sm:-mb-16">
+      {/* Tờ thư giấy kem đục 100% (#FAF4E8) rộng rãi, tối ưu chiều cao gọn gàng không phải kéo cuộn */}
+      <div className="relative z-20 mx-[2.5%] -mb-9 flex flex-col sm:mx-[3%] sm:-mb-10">
         <div className="scallop-top w-full" aria-hidden />
         <div className="flex w-full">
           <div className="scallop-left shrink-0" aria-hidden />
 
-          <div className="relative min-w-0 flex-1 overflow-hidden bg-[#faf4e8] px-6 pb-20 pt-6 opacity-100 sm:px-9 sm:pb-24 sm:pt-7">
+          <div className="relative min-w-0 flex-1 overflow-hidden bg-[#faf4e8] px-4 pb-11 pt-4 opacity-100 sm:px-6 sm:pb-12 sm:pt-4">
             <PaperGrain opacity={0.045} />
 
             {/* Sticker mèo ôm tim Noel cũ ló duyên ở góc trên phải (không che chữ) */}
@@ -165,29 +162,29 @@ function HeartpostLetterFace() {
               src="/art/sticker-heart-cat.png"
               alt="Sticker mèo ôm tim"
               draggable={false}
-              className="sticker-cutout absolute right-2 top-2 z-20 w-[64px] sm:right-3 sm:top-2.5 sm:w-[76px]"
+              className="sticker-cutout absolute right-2 top-1.5 z-20 w-[54px] sm:right-3 sm:top-2 sm:w-[64px]"
               animate={{ rotate: [4, 10, 4], y: [0, -2, 0] }}
               transition={{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
             />
 
             <div className="relative z-10">
-              <h2 className="pr-[72px] pb-2 font-script text-[1.65rem] font-bold leading-[1.3] text-[#751d44] sm:pr-[88px] sm:text-[2rem]">
+              <h2 className="pr-[60px] pb-1 font-script text-[1.45rem] font-bold leading-[1.2] text-[#751d44] sm:pr-[74px] sm:text-[1.75rem]">
                 Happy New Year 2027, Mỹ Phương 🩷
               </h2>
 
-              <div className="heartpost-lined mt-1.5 space-y-2">
+              <div className="heartpost-lined mt-1 space-y-1.5">
                 {LETTER_PARAGRAPHS.map((para, i) => (
                   <p key={i}>{para}</p>
                 ))}
               </div>
 
-              <div className="mt-4 text-right">
-                <p className="font-script text-[1.45rem] font-bold leading-snug text-[#751d44] sm:text-[1.65rem]">
+              <div className="mt-2 flex items-baseline justify-end gap-2 text-right">
+                <span className="font-script text-[1.25rem] font-bold leading-snug text-[#751d44] sm:text-[1.4rem]">
                   Thương bà thật nhiều,
-                </p>
-                <p className="font-script text-[2rem] font-bold leading-none text-[#9c2257] sm:text-[2.3rem]">
+                </span>
+                <span className="font-script text-[1.7rem] font-bold leading-none text-[#9c2257] sm:text-[1.95rem]">
                   Khôi ♡
-                </p>
+                </span>
               </div>
             </div>
           </div>
@@ -196,16 +193,15 @@ function HeartpostLetterFace() {
         </div>
       </div>
 
-      {/* Túi phong bì giấy hồng phấn pastel (#FADADD / #F7C6D4) ôm lấy đáy tờ thư */}
-      <div className="hp-envelope-pocket relative z-20 h-[132px] w-full sm:h-[154px]">
+      {/* Túi phong bì giấy hồng phấn pastel (#FADADD / #F7C6D4) gọn gàng ôm lấy đáy tờ thư */}
+      <div className="hp-envelope-pocket relative z-20 h-[84px] w-full sm:h-[96px]">
         <PaperGrain opacity={0.055} />
         <div className="hp-fold-left" aria-hidden />
         <div className="hp-fold-right" aria-hidden />
         <div className="hp-fold-bottom" aria-hidden />
 
-        {/* Con dấu chìm cực mảnh ở đỉnh nếp gấp phong bì */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex flex-col items-center justify-center">
-          <span className="font-script text-base font-bold text-[#9c4260]/80 sm:text-lg">01 · 01 · 2027</span>
+        <div className="pointer-events-none absolute inset-x-0 bottom-2.5 z-10 flex flex-col items-center justify-center">
+          <span className="font-script text-sm font-bold text-[#9c4260]/85 sm:text-base">01 · 01 · 2027</span>
         </div>
       </div>
 
@@ -214,7 +210,7 @@ function HeartpostLetterFace() {
         src="/art/sticker-bouquet-cat.png"
         alt="Sticker mèo ôm bó hoa"
         draggable={false}
-        className="sticker-cutout absolute -bottom-3 left-1.5 z-30 w-[68px] sm:-bottom-4 sm:left-2.5 sm:w-[80px]"
+        className="sticker-cutout absolute -bottom-2.5 left-1.5 z-30 w-[56px] sm:-bottom-3 sm:left-2.5 sm:w-[68px]"
         animate={{ rotate: [-7, -2, -7] }}
         transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
       />
@@ -222,7 +218,7 @@ function HeartpostLetterFace() {
         src="/art/sticker-chihuahua.png"
         alt="Sticker cún chihuahua vui nhộn"
         draggable={false}
-        className="sticker-cutout absolute -bottom-2 right-1.5 z-30 w-[60px] sm:-bottom-3 sm:right-2.5 sm:w-[72px]"
+        className="sticker-cutout absolute -bottom-2 right-1.5 z-30 w-[52px] sm:-bottom-2.5 sm:right-2.5 sm:w-[62px]"
         animate={{ rotate: [5, 10, 5] }}
         transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
       />
@@ -230,10 +226,10 @@ function HeartpostLetterFace() {
   );
 }
 
-/* ───────────── Mặt sau (180°): Thiệp Sến Hoa Hồng ───────────── */
+/* ───────────── Mặt sau (180°): Thiệp Sến Hoa Hồng — Chữ thơ nổi rõ, sticker gọn góc KHÔNG đè caption ───────────── */
 function SenPostcardFace() {
   return (
-    <div className="sen-art-card relative flex h-full min-h-[560px] w-full flex-col items-center justify-center overflow-hidden rounded-[22px] px-7 py-14 text-center select-none sm:min-h-[620px] sm:px-14 sm:py-16">
+    <div className="sen-art-card relative flex h-full min-h-[430px] w-full flex-col items-center justify-center overflow-hidden rounded-[22px] px-6 pb-20 pt-8 text-center select-none sm:min-h-[465px] sm:px-10 sm:pb-24 sm:pt-10">
       <img
         src="/art/card-bg-roses.jpg"
         alt=""
@@ -241,16 +237,16 @@ function SenPostcardFace() {
         draggable={false}
         className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
       />
-      <div className="sen-halo pointer-events-none absolute inset-[10%] rounded-full" aria-hidden />
+      <div className="sen-halo pointer-events-none absolute inset-[8%] rounded-full" aria-hidden />
 
-      <div className="relative z-10 mx-auto max-w-[30rem] px-2 pb-12 sm:pb-8">
-        <p className="wordart-flourish text-2xl leading-tight sm:text-[2.1rem]">Happy New Year 2027</p>
-        <h2 className="mt-2 font-sen text-[1.85rem] font-extrabold leading-[1.12] tracking-tight sm:text-[2.5rem]">
+      <div className="relative z-10 mx-auto max-w-[30rem] px-2">
+        <p className="wordart-flourish text-xl leading-tight sm:text-2xl">Happy New Year 2027</p>
+        <h2 className="mt-1.5 font-sen text-2xl font-extrabold leading-[1.14] tracking-tight sm:text-3xl">
           <WordArtText text="Năm Mới Tới Rồi!" strokeWidth={8} gradient="rose-gold" />
         </h2>
-        <div className="mt-5 space-y-1.5 sm:mt-6 sm:space-y-2">
+        <div className="mt-4 space-y-1.5 sm:mt-5 sm:space-y-2">
           {POEM_LINES.map((line, i) => (
-            <p key={i} className="font-sen text-[1.1rem] font-extrabold leading-[1.34] sm:text-[1.4rem]">
+            <p key={i} className="font-sen text-base font-extrabold leading-[1.35] sm:text-lg">
               <WordArtText
                 text={line}
                 strokeWidth={6}
@@ -261,12 +257,12 @@ function SenPostcardFace() {
         </div>
       </div>
 
-      {/* 2 Sticker tách nền thật ló ra duyên dáng */}
+      {/* 2 Sticker tách nền gọn ở 2 góc dưới, chừa đệm rộng ở giữa để KHÔNG đè lên câu caption */}
       <motion.img
         src="/art/sticker-kitten.png"
         alt="Sticker mèo trắng ôm hoa hồng"
         draggable={false}
-        className="sticker-cutout absolute bottom-2 left-2 z-20 w-[78px] sm:bottom-3 sm:left-3 sm:w-[112px]"
+        className="sticker-cutout absolute bottom-2 left-2 z-20 w-[62px] sm:bottom-2.5 sm:left-3 sm:w-[82px]"
         animate={{ rotate: [-3, 3, -3] }}
         transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
       />
@@ -274,14 +270,14 @@ function SenPostcardFace() {
         src="/art/sticker-chihuahua.png"
         alt="Sticker chihuahua đội vương miện nơ hồng"
         draggable={false}
-        className="sticker-cutout absolute bottom-2 right-2 z-20 w-[80px] sm:bottom-3 sm:right-3 sm:w-[116px]"
+        className="sticker-cutout absolute bottom-2 right-2 z-20 w-[62px] sm:bottom-2.5 sm:right-3 sm:w-[82px]"
         animate={{ rotate: [3, -3, 3] }}
         transition={{ duration: 4.5, repeat: Infinity, ease: 'easeInOut' }}
       />
 
       <p
-        className="pointer-events-none absolute bottom-4 left-0 right-0 z-10 px-20 text-center font-script text-base font-bold text-[#8b174b] sm:bottom-5 sm:px-28 sm:text-xl"
-        style={{ textShadow: '0 0 8px rgba(255,250,247,0.95), 0 1px 0 rgba(255,255,255,0.9)' }}
+        className="pointer-events-none absolute bottom-3.5 left-0 right-0 z-10 px-20 text-center font-script text-[15px] font-bold leading-snug text-[#8b174b] sm:bottom-4 sm:px-24 sm:text-lg"
+        style={{ textShadow: '0 0 8px rgba(255,250,247,0.96), 0 1px 0 rgba(255,255,255,0.95)' }}
       >
         Thương lắm mới chúc sến vầy đó nha 🌹✨
       </p>
@@ -294,12 +290,12 @@ interface FeaturedPostcardProps {
   onNextStep: () => void;
 }
 
-/* ───────────── Bước 1/4: Bức thư phong cách heartpost xoay 360° tự do + hướng dẫn rõ ràng ───────────── */
+/* ───────────── Bước 1/4: Bức thư phong cách heartpost xoay 360° vừa gọn 1 màn hình ───────────── */
 export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps) {
   const [expanded, setExpanded] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const { playing } = useAudioState();
 
-  // Vật lý xoay 3D tự do: rotateY 360° không giới hạn + rotateX ±28° với quán tính & tự hít 0°/180°
   const rawY = useMotionValue(0);
   const rawX = useMotionValue(0);
   const springY = useSpring(rawY, { stiffness: 125, damping: 18, mass: 0.85 });
@@ -379,16 +375,16 @@ export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps)
 
   return (
     <div className="relative flex w-full flex-col items-center">
-      {/* Lớp phủ mờ tông hồng đất / hoa hồng khô dịu mắt (~88% opacity, vẫn thấy mờ pháo bông & bướm 3D phía sau) */}
+      {/* Lớp phủ mờ tông hồng đất / hoa hồng khô dịu mắt */}
       <div className="heartpost-backdrop pointer-events-none fixed inset-0 z-0" aria-hidden>
         <PaperGrain opacity={0.055} />
       </div>
 
-      {/* Góc trên phải: Thanh pill dọc tối mờ độ tương phản cao với 3 nút icon gọn gàng */}
+      {/* Góc trên phải: Thanh pill dọc tối mờ độ tương phản cao */}
       <aside
         data-no-sky
         aria-label="Tùy chọn xem thư"
-        className="fixed right-3 top-4 z-40 flex flex-col items-center gap-1 rounded-full border border-white/20 bg-black/45 p-1.5 text-paper shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] backdrop-blur-md sm:right-5 sm:top-5"
+        className="fixed right-3 top-3 z-40 flex flex-col items-center gap-1 rounded-full border border-white/20 bg-black/45 p-1.5 text-paper shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] backdrop-blur-md sm:right-5 sm:top-4"
       >
         <button
           type="button"
@@ -410,6 +406,15 @@ export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps)
         </button>
         <button
           type="button"
+          onClick={() => audioEngine.toggle()}
+          title={playing ? 'Tạm dừng nhạc' : 'Phát nhạc'}
+          aria-label={playing ? 'Tạm dừng golden hour' : 'Phát golden hour'}
+          className="grid h-9 w-9 place-items-center rounded-full text-champagne transition hover:bg-white/20 active:scale-95 lg:hidden"
+        >
+          {playing ? <Pause className="h-4 w-4" strokeWidth={1.8} /> : <Play className="ml-0.5 h-4 w-4" strokeWidth={1.8} />}
+        </button>
+        <button
+          type="button"
           onClick={onClose}
           title="Quay lại bầu trời 2027"
           aria-label="Quay lại bầu trời 2027"
@@ -419,14 +424,13 @@ export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps)
         </button>
       </aside>
 
-      {/* Khối Thư Viết Tay Lồng Phong Bì Xoay 360° Tự Do — rộng thoáng max-w-[520px], z-30 đục 100% */}
-      <div className="relative z-30 flex w-[92vw] max-w-[520px] flex-col items-center">
-        {/* Bước 1/4 + Gợi ý kéo lật mặt sau cực dễ đọc */}
-        <div className="mb-3 flex flex-col items-center gap-2 text-center">
+      {/* Khung thư rộng rãi cân đối max-w-[540px], vừa khít trọn 1 màn hình không cần kéo cuộn */}
+      <div className="relative z-30 flex w-[92vw] max-w-[540px] flex-col items-center">
+        <div className="mb-2 flex flex-col items-center gap-1.5 text-center">
           <StepBadge step={1} />
           <p
             data-no-sky
-            className="rounded-full border border-white/15 bg-black/45 px-3.5 py-1.5 font-ui text-[11.5px] leading-snug text-paper/95 shadow-sm backdrop-blur-md sm:text-xs"
+            className="rounded-full border border-white/15 bg-black/45 px-3 py-1 font-ui text-[11px] leading-snug text-paper/95 shadow-sm backdrop-blur-md sm:text-xs"
           >
             👆 Kéo ngang tờ thư hoặc bấm nút xoay bên phải để lật mặt sau xem Thiệp Sến nha ↻
           </p>
@@ -438,7 +442,7 @@ export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps)
           onPointerMove={onPointerMove}
           onPointerUp={releaseDrag}
           onPointerCancel={releaseDrag}
-          className={`flip-scene w-full touch-none ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
+          className={`flip-scene h-auto w-full touch-none ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
         >
           <motion.div
             className="flip-inner"
@@ -447,28 +451,25 @@ export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps)
               rotateX: springX,
             }}
           >
-            {/* Mặt 0°: Tờ thư viết tay răng cưa lồng phong bì hồng phấn */}
             <div className="face face-front">
               <HeartpostLetterFace />
             </div>
 
-            {/* Mặt 180°: Thiệp Sến Hoa Hồng hài hước */}
             <div className="face face-back">
               <SenPostcardFace />
             </div>
           </motion.div>
         </div>
 
-        {/* Nút dẫn sang Bước 2 ngay bên dưới túi phong bì */}
-        <div data-no-sky className="mt-7 flex justify-center">
-          <ShimmerButton onClick={onNextStep} className="whitespace-nowrap px-6 py-3 text-xs sm:px-7 sm:py-3.5 sm:text-sm">
+        <div data-no-sky className="mt-4 flex justify-center">
+          <ShimmerButton onClick={onNextStep} className="whitespace-nowrap px-6 py-2.5 text-xs sm:px-7 sm:py-3 sm:text-sm">
             <span>Đọc xong rồi • Sang Bước 2: Lời Nguyện</span>
             <ArrowRight className="h-4 w-4 text-champagne" strokeWidth={2} />
           </ShimmerButton>
         </div>
       </div>
 
-      {/* Góc dưới trái: Thẻ nhạc mini Spotify + Polaroid mini dán 2 miếng washi tape hồng */}
+      {/* Góc dưới trái (desktop rộng): Thẻ nhạc mini Spotify + Polaroid mini */}
       <SpotifyPolaroidCluster />
 
       {/* Modal Phóng To Đọc Rõ */}

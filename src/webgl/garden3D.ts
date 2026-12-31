@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 const GOLDEN_ANGLE = 2.399963229728653; // 137.507764°
-const MAX_CLUSTERS = 30;
+const MAX_CLUSTERS = 44;
 
 interface FloretSpec {
   localPos: THREE.Vector3;
@@ -227,9 +227,8 @@ export interface Garden3DSystem {
  */
 export function createGarden3DSystem(isMobile: boolean): Garden3DSystem {
   const group = new THREE.Group();
-  const floretsPerCluster = isMobile ? 58 : 70;
+  const floretsPerCluster = isMobile ? 48 : 56;
   const leavesPerCluster = 4;
-  const initialClusters = isMobile ? 16 : 20;
 
   // ───────── ÁNH SÁNG MỀM RIÊNG CHO VƯỜN CẨM TÚ CẦU (CHỈ ẢNH HƯỞNG MeshStandardMaterial) ─────────
   const hemiLight = new THREE.HemisphereLight('#ffe6f2', '#1b0a24', 1.15);
@@ -407,24 +406,45 @@ export function createGarden3DSystem(isMobile: boolean): Garden3DSystem {
     return true;
   };
 
-  // ───────── BỐ CỤC VÒM MỎNG THANH THOÁT: 2 GÓC ~18–22% CHIỀU CAO, GIỮA TRŨNG GỌN ~7–10% ─────────
-  const halfSpanX = isMobile ? 3.25 : 6.05;
-  for (let i = 0; i < initialClusters; i++) {
-    const u = (i + 0.5) / initialClusters;
-    const baseX = (u * 2 - 1) * halfSpanX + (rng() - 0.5) * 0.28;
-    const edgeFactor = Math.min(1, Math.abs(baseX) / halfSpanX); // 0 ở giữa, 1 ở hai góc
-    const row = i % 2; // 0 = hàng trước, 1 = hàng sau sâu hơn 1 chút tạo chiều sâu 3D
-    const baseZ = row === 0 ? 0.55 + rng() * 0.65 : -0.75 + rng() * 0.75;
+  // ───────── PHỦ TRÀN ĐẦY ĐẶN 100% CHIỀU NGANG ĐÁY (28–34 CỤM, 2 HÀNG CHIỀU SÂU, CÂN XỨNG TRÁI = PHẢI!) ─────────
+  // Đặt theo cặp đối xứng trái (-x) & phải (+x) để góc trái và góc phải đầy đặn, cao xum xuê cân xứng ngang nhau!
+  const halfSpanX = isMobile ? 3.85 : 6.95;
+  const frontPairs = isMobile ? 7 : 8; // 14 hoặc 16 cụm cặp + 1 cụm chính giữa = 15 hoặc 17 cụm hàng trước
+  const backPairs = isMobile ? 6 : 8;  // 12 hoặc 16 cụm cặp + 1 cụm chính giữa = 13 hoặc 17 cụm hàng sau (tổng 28 hoặc 34 cụm!)
 
-    // Kích cỡ lớn/nhỏ xen kẽ: giữa gọn 0.34–0.42, hai rìa đầy đặn 0.46–0.62
-    const radius = 0.34 + Math.pow(edgeFactor, 1.25) * 0.24 + (rng() - 0.5) * 0.08;
-    // Độ cao chuẩn thanh thoát: giữa thấp xuống (-2.82..-2.62), hai góc nâng duyên dáng (-2.15..-1.72)
-    const archLift = Math.pow(edgeFactor, 1.75) * 0.96;
-    const baseY = -2.84 + archLift + (row === 1 ? 0.14 : -0.06) + (rng() - 0.5) * 0.12;
+  const addSymmetricRow = (pairs: number, isBackRow: boolean) => {
+    // Cụm chính giữa chồng mí kín nền đen sát đáy, thấp gọn không che chữ & nút bấm
+    const midRadius = isBackRow ? 0.44 : 0.41;
+    const midZ = isBackRow ? -0.42 : 0.68;
+    const midY = isBackRow ? -2.66 : -2.86;
+    spawnCluster((rng() - 0.5) * 0.14, midY, midZ, midRadius, 0.12 + rng() * 0.35);
 
-    const delay = (1 - edgeFactor) * 0.35 + rng() * 0.85;
-    spawnCluster(baseX, baseY, baseZ, radius, delay);
-  }
+    for (let k = 1; k <= pairs; k++) {
+      // Hàng sau so le nhẹ ở giữa khe hàng trước để phủ kín tuyệt đối 100% bề ngang, 0 mảng đen trống!
+      const rawFrac = isBackRow ? (k - 0.38) / pairs : k / pairs;
+      const edgeFactor = Math.min(1, rawFrac);
+      const xMag = edgeFactor * halfSpanX;
+
+      // Hai góc trái/phải nâng cao đầy đặn ~20–22%, vùng giữa trũng thấp gọn ~8–10%
+      const baseRadius = (isBackRow ? 0.45 : 0.41) + Math.pow(edgeFactor, 1.35) * (isBackRow ? 0.24 : 0.18);
+      const archLift = Math.pow(edgeFactor, 1.75) * (isBackRow ? 1.16 : 0.92);
+      const baseY = (isBackRow ? -2.66 : -2.88) + archLift;
+      const baseZ = isBackRow ? -0.58 + (k % 2) * 0.28 : 0.52 + (k % 2) * 0.34;
+      const baseDelay = (1 - edgeFactor) * 0.35 + (isBackRow ? 0.18 : 0.05);
+
+      // Tạo cặp TRÁI (-x) và PHẢI (+x) đối xứng kích cỡ & độ cao (chỉ lệch hữu cơ siêu nhỏ ±5%)
+      for (const side of [-1, 1] as const) {
+        const jx = (rng() - 0.5) * 0.16;
+        const jy = (rng() - 0.5) * 0.08;
+        const jz = (rng() - 0.5) * 0.18;
+        const jr = 0.95 + rng() * 0.1;
+        spawnCluster(side * xMag + jx, baseY + jy, baseZ + jz, baseRadius * jr, baseDelay + rng() * 0.45);
+      }
+    }
+  };
+
+  addSymmetricRow(frontPairs, false);
+  addSymmetricRow(backPairs, true);
 
   // ───────── 52–68 ĐOM ĐÓM VÀNG CHAMPAGNE HDR BAY LỮNG LỜ TRÊN CỤM CẨM TÚ CẦU ─────────
   const fireflyCount = isMobile ? 52 : 68;

@@ -366,11 +366,11 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
         stateObj.fireworks.launchImmediateTriple(true);
         stateObj.morphTo(2, 1.75, 0.5);
 
-        // Sau 1.8s: mở ảnh Phương 100% sắc nét + hào quang tối dịu phía sau tách tóc + pháo hoa ăn mừng
+        // Sau 1.8s: mở ảnh Phương 100% sắc nét + hào quang tối dịu phía sau tách tóc + ĐẠI TIỆC PHÁO HOA 5 GIÂY (17 quả đa sắc!)
         stateObj.finaleTimer = window.setTimeout(() => {
           stateObj.butterflies.setMode('finaleFree');
           stateObj.morphTo(3, 1.85, 0.34);
-          stateObj.fireworks.launchImmediateTriple(true);
+          stateObj.fireworks.launchFinaleBarrage();
 
           gsap.to(particles.material.uniforms.uParticleFade, {
             value: 0.72,
