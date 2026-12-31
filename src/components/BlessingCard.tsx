@@ -1,25 +1,10 @@
-import { useState } from 'react';
-import { Heart, Sparkles } from 'lucide-react';
-import { emojiRain } from '../fx/emojiRain';
+import { Sparkles } from 'lucide-react';
 import { PaperGrain } from './ui/PaperGrain';
 import { RichText } from './RichText';
 import { ShimmerButton } from './ui/ShimmerButton';
 
-interface BlessingCardProps {
-  onHeartFireworks: () => void;
-  onOpenFinale: () => void;
-}
-
 /** Mục 2: Thẻ Hồng Ân 2027 — Lời Chúa Công giáo ngày 01/01 (Ds 6,24-26 & Gv 3,11) */
-export function BlessingCard({ onHeartFireworks, onOpenFinale }: BlessingCardProps) {
-  const [blessed, setBlessed] = useState(false);
-
-  const handleAmen = () => {
-    setBlessed(true);
-    onHeartFireworks();
-    emojiRain.spawn(window.innerWidth / 2, window.innerHeight * 0.45, 5);
-  };
-
+export function BlessingCard({ onOpenFinale }: { onOpenFinale: () => void }) {
   return (
     <article
       data-no-sky
@@ -27,7 +12,7 @@ export function BlessingCard({ onHeartFireworks, onOpenFinale }: BlessingCardPro
     >
       <PaperGrain opacity={0.045} />
 
-      {/* Viền mờ hoa pháo hoa từ /art/card-bg-fireworks.jpg */}
+      {/* Dải ảnh hoa pháo hoa mảnh trên đầu thẻ tạo nhịp thị giác thanh lịch */}
       <div className="relative h-28 w-full overflow-hidden sm:h-36">
         <img
           src="/art/card-bg-fireworks.jpg"
@@ -72,26 +57,12 @@ export function BlessingCard({ onHeartFireworks, onOpenFinale }: BlessingCardPro
           </p>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-[#ddb4c7] pt-5">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-[#ddb4c7] pt-4">
           <p className="font-script text-3xl font-bold text-[#b82266]">— Khôi 🤍</p>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <ShimmerButton onClick={handleAmen} className="whitespace-nowrap px-5 py-2.5 text-sm">
-              <Heart className="h-4 w-4 text-champagne" strokeWidth={1.8} />
-              <span>Amen • Thả pháo hoa bình an 🤍</span>
-            </ShimmerButton>
-
-            {blessed && (
-              <button
-                type="button"
-                onClick={onOpenFinale}
-                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#cfa1b7] bg-white px-4 py-2.5 font-ui text-xs font-semibold text-[#881647] transition hover:bg-[#fdf3f7]"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#b82266]" strokeWidth={1.8} />
-                <span>Mở bất ngờ ánh sáng ✨</span>
-              </button>
-            )}
-          </div>
+          <ShimmerButton onClick={onOpenFinale} className="whitespace-nowrap px-6 py-2.5 text-sm">
+            <Sparkles className="h-4 w-4 text-champagne" strokeWidth={1.8} />
+            <span>Mở món quà ánh sáng ✨</span>
+          </ShimmerButton>
         </div>
       </div>
     </article>

@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 
-export type ReadingTab = 'letter' | 'blessing' | 'promise';
+export type ReadingTab = 'letter' | 'blessing' | 'guestbook';
 
 interface BottomDockProps {
   activeTab: ReadingTab | null;
@@ -9,13 +9,16 @@ interface BottomDockProps {
   onOpenFinale: () => void;
 }
 
-const TABS: Array<{ id: ReadingTab; label: string; shortLabel: string }> = [
-  { id: 'letter', label: 'Thư tay', shortLabel: 'Thư tay' },
-  { id: 'blessing', label: 'Lời Nguyện', shortLabel: 'Hồng Ân' },
-  { id: 'promise', label: '🩷 Chốt Kèo 2027', shortLabel: 'Chốt Kèo' },
+const TABS: Array<{ id: ReadingTab; label: string }> = [
+  { id: 'letter', label: 'Thư tay' },
+  { id: 'blessing', label: 'Lời Nguyện' },
+  { id: 'guestbook', label: 'Chốt kèo' },
 ];
 
-/** Thanh điều hướng đáy gọn đẹp: Thư tay · Lời Nguyện · 🩷 Chốt Kèo 2027 + Mở bất ngờ ánh sáng ✨ */
+/**
+ * Góc dưới giữa (thanh pill bo tròn thanh mảnh):
+ * Chuyển nhanh 3 mục (Thư tay / Lời Nguyện / Lưu bút) + nút nổi bật "Mở bất ngờ ánh sáng ✨"
+ */
 export function BottomDock({ activeTab, onSelect, onOpenFinale }: BottomDockProps) {
   return (
     <motion.nav
@@ -24,7 +27,7 @@ export function BottomDock({ activeTab, onSelect, onOpenFinale }: BottomDockProp
       initial={{ opacity: 0, y: 24 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 18 }}
-      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
       className="bottom-dock fixed left-1/2 z-40 max-w-[96vw] -translate-x-1/2"
     >
       <div className="glass-surface flex items-center gap-1 rounded-full p-1.5">
@@ -47,8 +50,7 @@ export function BottomDock({ activeTab, onSelect, onOpenFinale }: BottomDockProp
                   className="absolute inset-0 rounded-full bg-[#faf4e8] shadow-sm"
                 />
               )}
-              <span className="relative z-10 hidden sm:inline">{tab.label}</span>
-              <span className="relative z-10 sm:hidden">{tab.shortLabel}</span>
+              <span className="relative z-10">{tab.label}</span>
             </button>
           );
         })}
@@ -58,7 +60,7 @@ export function BottomDock({ activeTab, onSelect, onOpenFinale }: BottomDockProp
         <button
           type="button"
           onClick={onOpenFinale}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-champagne/40 bg-gradient-to-r from-[#b82d69] to-[#942054] px-3.5 py-2 font-ui text-xs font-semibold text-paper shadow-sm transition hover:brightness-110 active:scale-[0.97] sm:px-4 sm:text-[13px]"
+          className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-champagne/40 bg-gradient-to-r from-[#b82d69] to-[#962055] px-3.5 py-2 font-ui text-xs font-semibold text-paper shadow-sm transition hover:brightness-110 active:scale-[0.97] sm:px-4 sm:text-[13px]"
         >
           <Sparkles className="h-3.5 w-3.5 text-champagne" strokeWidth={1.8} />
           <span className="hidden sm:inline">Mở bất ngờ ánh sáng ✨</span>

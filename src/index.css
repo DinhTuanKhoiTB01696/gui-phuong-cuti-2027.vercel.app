@@ -1,13 +1,14 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-void: #120614;
-  --color-surface: #1e0a21;
-  --color-blush: #ff9ec4;
+  --color-void: #0b050f;
+  --color-surface: #140b1a;
+  --color-blush: #ff8ec2;
   --color-champagne: #ffd88a;
-  --color-paper: #faf4e8;
-  --color-ink: #36272b;
+  --color-paper: #fbf6f0;
+  --color-ink: #381e2b;
 
+  --font-letter: 'Playwrite VN', 'Dancing Script', 'Mali', cursive;
   --font-hand: 'Mali', 'Be Vietnam Pro', cursive, sans-serif;
   --font-script: 'Dancing Script', cursive;
   --font-sen: 'Baloo 2', 'Be Vietnam Pro', system-ui, sans-serif;
@@ -24,8 +25,8 @@
   }
   body {
     margin: 0;
-    background: #120614;
-    color: #faf4e8;
+    background: #0b050f;
+    color: #fbf6f0;
     font-family: var(--font-ui);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -40,41 +41,25 @@
     cursor: default;
   }
   ::selection {
-    background: rgba(255, 158, 196, 0.36);
-    color: #faf4e8;
+    background: rgba(255, 142, 194, 0.36);
+    color: #fbf6f0;
   }
 }
 
 @layer components {
-  /* ───────── Số năm 2026 → 2027 vàng champagne ánh hồng dịu, viền sáng mảnh, KHÔNG cháy trắng ───────── */
-  .year-champagne {
-    background: linear-gradient(180deg, #ffe7b8 0%, #ffd28a 48%, #f8a4c6 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 2px 10px rgba(255, 158, 196, 0.24));
-  }
-  .year-champagne-lit {
-    background: linear-gradient(180deg, #fff1cf 0%, #ffd88a 42%, #ff9ec4 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0 12px rgba(255, 216, 138, 0.42)) drop-shadow(0 4px 16px rgba(236, 72, 153, 0.24));
-  }
-
-  /* ───────── Kính mờ tinh tế (frosted glass chuẩn taste-skill) ───────── */
+  /* ───────── Kính mờ tinh tế (web frosted-glass approximation theo taste-skill) ───────── */
   .glass-surface {
-    background: linear-gradient(155deg, rgba(24, 12, 30, 0.76), rgba(15, 7, 20, 0.84));
-    border: 1px solid rgba(255, 215, 154, 0.22);
+    background: linear-gradient(155deg, rgba(24, 14, 32, 0.72), rgba(14, 8, 20, 0.78));
+    border: 1px solid rgba(255, 224, 205, 0.16);
     backdrop-filter: blur(20px) saturate(140%);
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     box-shadow:
-      0 14px 36px -16px rgba(0, 0, 0, 0.7),
+      0 16px 40px -18px rgba(0, 0, 0, 0.72),
       inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
   @media (prefers-reduced-transparency: reduce) {
     .glass-surface {
-      background: rgba(18, 9, 24, 0.96);
+      background: rgba(18, 10, 24, 0.96);
       backdrop-filter: none;
       -webkit-backdrop-filter: none;
     }
@@ -83,22 +68,23 @@
   .music-pill {
     top: max(0.85rem, env(safe-area-inset-top));
   }
+
   .bottom-dock {
     bottom: max(0.9rem, env(safe-area-inset-bottom));
   }
 
-  /* ───────── ShimmerButton sang trọng ───────── */
+  /* ───────── ShimmerButton tinh gọn, độ tương phản cao, KHÔNG neon nhựa ───────── */
   .shimmer-btn {
-    border: 1px solid rgba(255, 216, 138, 0.4);
+    border: 1px solid rgba(255, 216, 138, 0.38);
     box-shadow:
-      0 14px 32px -14px rgba(0, 0, 0, 0.72),
+      0 14px 34px -14px rgba(0, 0, 0, 0.75),
       inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
   .shimmer-btn-rose {
-    background: linear-gradient(135deg, #b82d69 0%, #942054 100%);
+    background: linear-gradient(135deg, #b82d69 0%, #962055 100%);
   }
   .shimmer-btn-champagne {
-    background: linear-gradient(135deg, rgba(28, 16, 36, 0.84), rgba(20, 11, 27, 0.9));
+    background: linear-gradient(135deg, rgba(28, 16, 36, 0.82), rgba(20, 11, 27, 0.88));
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
   }
@@ -107,15 +93,15 @@
       110deg,
       transparent 24%,
       rgba(255, 216, 138, 0.18) 45%,
-      rgba(255, 246, 240, 0.3) 50%,
-      rgba(255, 158, 196, 0.16) 55%,
+      rgba(255, 246, 240, 0.32) 50%,
+      rgba(255, 142, 194, 0.16) 55%,
       transparent 76%
     );
     transform: translateX(-115%);
     animation: shimmer-sweep 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   }
 
-  /* ───────── Ô đếm ngược ───────── */
+  /* ───────── Ô đếm ngược tối giản ───────── */
   .count-cell {
     display: flex;
     flex-direction: column;
@@ -123,10 +109,10 @@
     min-width: 3.9rem;
     padding: 0.55rem 0.5rem;
     border-radius: 0.9rem;
-    background: rgba(18, 9, 24, 0.62);
-    border: 1px solid rgba(255, 216, 138, 0.18);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(16, 9, 22, 0.56);
+    border: 1px solid rgba(255, 216, 138, 0.16);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
   }
   @media (min-width: 640px) {
     .count-cell {
@@ -154,7 +140,7 @@
     animation-timing-function: linear;
   }
 
-  /* ───────── Lật 3D 360° ───────── */
+  /* ───────── Lật 3D bưu thiếp ───────── */
   .flip-scene {
     position: relative;
     perspective: 1800px;
@@ -175,19 +161,20 @@
     transform: rotateY(180deg) translateZ(1px);
   }
 
-  /* ───────── Bức thư heartpost.pro.vn: nền hồng đất dịu + giấy đục 100% + font Mali dễ đọc ───────── */
+  /* ───────── Phong cách heartpost.pro.vn: nền hồng đất dịu + tờ thư răng cưa + phong bì hồng phấn ───────── */
   .heartpost-backdrop {
     background: linear-gradient(
       155deg,
-      rgba(143, 79, 94, 0.88) 0%,
-      rgba(122, 62, 78, 0.9) 50%,
-      rgba(107, 52, 68, 0.88) 100%
+      rgba(143, 79, 94, 0.87) 0%,
+      rgba(122, 62, 78, 0.89) 48%,
+      rgba(107, 52, 68, 0.87) 100%
     );
   }
   .letter-shell {
     isolation: isolate;
-    filter: drop-shadow(0 26px 42px rgba(36, 10, 20, 0.42)) drop-shadow(0 6px 14px rgba(36, 10, 20, 0.2));
+    filter: drop-shadow(0 28px 44px rgba(42, 14, 24, 0.42)) drop-shadow(0 6px 14px rgba(42, 14, 24, 0.2));
   }
+  /* Viền răng cưa tem thư sắc nét 3 cạnh (trên, trái, phải) - hoạt động chuẩn Safari iOS & Chrome */
   .scallop-top {
     height: 10px;
     background-image: radial-gradient(circle at 8px 0, transparent 5px, #faf4e8 5.4px);
@@ -206,30 +193,28 @@
     background-size: 9px 16px;
     background-repeat: repeat-y;
   }
-
-  /* Font viết tay Mali 500 (16px–17px), line-height 32px khớp khít tuyệt đối đường kẻ ngang */
+  /* Đường kẻ ngang mảnh căn khít line-height font Mali 500 dễ đọc, mực đậm #2F2024 */
   .heartpost-lined {
     font-family: var(--font-hand);
     font-weight: 500;
-    font-size: 16px;
+    font-size: 15.5px;
     line-height: 32px;
-    color: #36272b;
+    color: #2f2024;
     background-image: repeating-linear-gradient(
       to bottom,
       transparent 0px,
       transparent 31px,
-      rgba(154, 108, 120, 0.24) 31px,
-      rgba(154, 108, 120, 0.24) 32px
+      rgba(154, 108, 120, 0.25) 31px,
+      rgba(154, 108, 120, 0.25) 32px
     );
     background-position: 0 3px;
   }
   @media (min-width: 640px) {
     .heartpost-lined {
-      font-size: 17px;
+      font-size: 16px;
       line-height: 32px;
     }
   }
-
   /* Túi phong bì hồng phấn pastel gấp mép tam giác 3D */
   .hp-envelope-pocket {
     position: relative;
@@ -237,8 +222,8 @@
     border-radius: 0 0 18px 18px;
     background: linear-gradient(180deg, #f6c2d1 0%, #f1b6c8 100%);
     box-shadow:
-      0 20px 40px -18px rgba(42, 12, 22, 0.52),
-      inset 0 2px 6px rgba(132, 56, 78, 0.14);
+      0 22px 42px -18px rgba(42, 12, 22, 0.55),
+      inset 0 2px 6px rgba(132, 56, 78, 0.16);
   }
   .hp-fold-left {
     position: absolute;
@@ -261,7 +246,7 @@
     clip-path: polygon(0 100%, 50% 34%, 100% 100%);
     filter: drop-shadow(0 -4px 9px rgba(128, 52, 76, 0.16));
   }
-
+  /* Thanh pill dọc trắng mờ góc trên phải */
   .vertical-hud-pill {
     background: rgba(255, 250, 248, 0.22);
     border: 1px solid rgba(255, 250, 248, 0.36);
@@ -271,8 +256,9 @@
       0 14px 30px -14px rgba(42, 12, 22, 0.45),
       inset 0 1px 0 rgba(255, 255, 255, 0.32);
   }
+  /* Thẻ nhạc mini kiểu Spotify góc dưới trái */
   .spotify-mini {
-    background: linear-gradient(145deg, rgba(28, 17, 23, 0.94), rgba(18, 11, 16, 0.96));
+    background: linear-gradient(145deg, rgba(28, 17, 23, 0.92), rgba(18, 11, 16, 0.95));
     border: 1px solid rgba(255, 224, 214, 0.18);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
@@ -283,23 +269,23 @@
   .washi-pink {
     background: repeating-linear-gradient(
       45deg,
-      rgba(250, 174, 200, 0.72) 0 7px,
-      rgba(253, 212, 226, 0.76) 7px 14px
+      rgba(250, 174, 200, 0.68) 0 7px,
+      rgba(253, 212, 226, 0.72) 7px 14px
     );
     box-shadow: 0 2px 5px rgba(56, 18, 32, 0.16);
   }
 
-  /* ───────── Mặt sau: Thiệp Sến hoa hồng thật ───────── */
+  /* ───────── Mặt trước: Thiệp Sến hoa thật + sticker tách nền ───────── */
   .sen-art-card {
     box-shadow:
-      0 28px 64px -26px rgba(0, 0, 0, 0.78),
-      0 0 0 1px rgba(255, 245, 236, 0.34);
+      0 28px 64px -26px rgba(0, 0, 0, 0.8),
+      0 0 0 1px rgba(255, 245, 236, 0.32);
   }
   .sen-halo {
     background: radial-gradient(
       ellipse 78% 72% at 50% 48%,
-      rgba(255, 250, 247, 0.78) 0%,
-      rgba(255, 239, 246, 0.38) 54%,
+      rgba(255, 250, 247, 0.76) 0%,
+      rgba(255, 239, 246, 0.36) 54%,
       rgba(255, 239, 246, 0) 80%
     );
   }
@@ -317,21 +303,18 @@
     pointer-events: none;
   }
 
-  /* ───────── Giấy kem đục 100% cho Hồng Ân & Chốt Kèo ───────── */
+  /* ───────── Mặt sau: Giấy kem cotton thật #FBF6F0 + dòng kẻ khớp Mali ───────── */
   .paper-card {
-    background: #faf4e8;
-    opacity: 1;
-    isolation: isolate;
+    background: #fbf6f0;
     box-shadow:
-      0 28px 68px -28px rgba(0, 0, 0, 0.78),
-      inset 0 0 0 1px rgba(164, 108, 132, 0.22),
-      inset 0 0 0 8px #faf4e8,
+      0 30px 72px -28px rgba(0, 0, 0, 0.82),
+      inset 0 0 0 1px rgba(164, 108, 132, 0.2),
+      inset 0 0 0 8px #fbf6f0,
       inset 0 0 0 9px rgba(196, 132, 158, 0.2);
   }
   .lined-paper {
     font-family: var(--font-hand);
-    font-weight: 500;
-    font-size: 16px;
+    font-size: 15.5px;
     line-height: 32px;
     padding-top: 2px;
     background-image: repeating-linear-gradient(
@@ -343,6 +326,21 @@
     );
     background-position: 0 3px;
   }
+  @media (min-width: 640px) {
+    .lined-paper {
+      font-size: 16.5px;
+      line-height: 34px;
+      background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 33px,
+        rgba(182, 126, 150, 0.24) 33px,
+        rgba(182, 126, 150, 0.24) 34px
+      );
+      background-position: 0 3px;
+    }
+  }
+
   .hl-sweep {
     color: #7c1846;
     font-weight: 600;
@@ -366,36 +364,230 @@
     background-size: 100% 60%;
   }
 
+  /* Tem răng cưa & dấu mộc hồng */
+  .stamp-slot {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 82px;
+    height: 100%;
+    border: 1.5px dashed rgba(176, 114, 140, 0.5);
+    border-radius: 4px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
+  }
+  .stamp-slot span {
+    font-family: var(--font-ui);
+    font-size: 7px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    color: #aa748e;
+    white-space: nowrap;
+  }
+  .stamp-perforated {
+    position: absolute;
+    right: 8px;
+    top: 7px;
+    width: 66px;
+    height: 74px;
+    padding: 5px;
+    background: #fffdfb;
+    rotate: 4deg;
+    filter: drop-shadow(0 4px 6px rgba(72, 20, 44, 0.18));
+    -webkit-mask:
+      radial-gradient(circle 3px at center, transparent 96%, #000 100%) -4.5px -4.5px / 9px 9px,
+      linear-gradient(#000 0 0) content-box;
+    mask:
+      radial-gradient(circle 3px at center, transparent 96%, #000 100%) -4.5px -4.5px / 9px 9px,
+      linear-gradient(#000 0 0) content-box;
+  }
+  .stamp-inner {
+    display: flex;
+    height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(155deg, #fde8f0 0%, #f5bfd6 100%);
+    outline: 1px solid rgba(180, 28, 92, 0.3);
+    outline-offset: -4px;
+  }
+  .postmark-ink {
+    width: 80px;
+    height: 80px;
+    rotate: -14deg;
+    font-family: var(--font-ui);
+    opacity: 0.74;
+    mix-blend-mode: multiply;
+  }
+  @media (min-width: 640px) {
+    .stamp-slot {
+      width: 94px;
+    }
+    .stamp-perforated {
+      width: 76px;
+      height: 86px;
+    }
+    .postmark-ink {
+      width: 92px;
+      height: 92px;
+    }
+  }
+
+  /* Polaroid */
+  .polaroid-real {
+    position: relative;
+    padding: 10px 10px 9px;
+    background: #ffffff;
+    border-radius: 3px;
+    box-shadow:
+      0 20px 32px -18px rgba(64, 18, 40, 0.38),
+      0 2px 5px rgba(0, 0, 0, 0.05);
+  }
+  .washi-tape {
+    position: absolute;
+    top: -10px;
+    left: -18px;
+    z-index: 3;
+    width: 88px;
+    height: 22px;
+    rotate: -28deg;
+    background: repeating-linear-gradient(
+      45deg,
+      rgba(255, 168, 204, 0.6) 0 8px,
+      rgba(255, 214, 232, 0.65) 8px 16px
+    );
+    box-shadow: 0 2px 5px rgba(96, 24, 58, 0.1);
+  }
+  .photo-placeholder {
+    background:
+      radial-gradient(rgba(190, 48, 108, 0.1) 1.2px, transparent 1.4px) 0 0 / 16px 16px,
+      linear-gradient(155deg, #fdf2f7 0%, #f8dce8 100%);
+    box-shadow: inset 0 0 0 1px rgba(190, 48, 108, 0.14);
+  }
+
+  /* Khung Kinh Thánh trang trọng */
   .verse-box {
     border: 1px solid rgba(196, 146, 98, 0.42);
     border-radius: 16px;
     padding: 18px 20px;
     background: #fffcf7;
-    box-shadow: inset 0 0 0 3px rgba(250, 244, 232, 0.85);
+    box-shadow: inset 0 0 0 3px rgba(251, 246, 240, 0.85);
   }
+
+  /* Con dấu duyệt */
   .approve-stamp {
     display: inline-block;
-    padding: 0.5rem 1.15rem;
+    padding: 0.45rem 1.05rem;
     border: 3.5px double rgba(184, 34, 98, 0.88);
     border-radius: 10px;
-    background: #faf4e8;
+    background: rgba(251, 246, 240, 0.94);
     color: #9d174d;
     font-family: var(--font-sen);
     font-weight: 800;
-    font-size: clamp(0.88rem, 3.2vw, 1.25rem);
+    font-size: clamp(0.85rem, 3.2vw, 1.2rem);
     letter-spacing: 0.04em;
     white-space: nowrap;
   }
 
-  /* Vầng hào quang hồng-champagne mềm mại sau chân dung sắc nét ở Grand Finale */
-  .portrait-aura {
-    background: radial-gradient(
-      circle at 50% 48%,
-      rgba(255, 178, 212, 0.28) 0%,
-      rgba(255, 216, 138, 0.15) 38%,
-      rgba(143, 79, 94, 0.08) 60%,
-      transparent 76%
-    );
+  /* Giấy nhớ lưu bút */
+  .sticky-note {
+    position: relative;
+    padding: 1.55rem 1.25rem 1.15rem;
+    border-radius: 12px;
+    box-shadow: 0 14px 26px -16px rgba(60, 18, 38, 0.34);
+  }
+  .sticky-note.pink {
+    background: #fbe3ed;
+    border: 1px solid rgba(190, 48, 108, 0.16);
+  }
+  .sticky-note.cream {
+    background: #fcf4df;
+    border: 1px solid rgba(180, 126, 54, 0.2);
+  }
+  .sticky-note.white {
+    background: #fffdfb;
+    border: 1px solid rgba(176, 118, 144, 0.22);
+  }
+  .pin {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 32% 28%, #fbcfe8 0%, #c12b6a 58%, #7a1440 100%);
+    box-shadow: 0 3px 6px rgba(60, 18, 38, 0.28);
+  }
+  .pin.gold {
+    background: radial-gradient(circle at 32% 28%, #fef3c7 0%, #c98e38 58%, #7c3f0e 100%);
+  }
+  .mood-chip {
+    border-radius: 9999px;
+    border: 1px solid rgba(176, 98, 132, 0.28);
+    background: #ffffff;
+    padding: 0.36rem 0.8rem;
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #6b2948;
+    transition:
+      background 0.2s,
+      color 0.2s,
+      border-color 0.2s;
+  }
+  .mood-chip.active {
+    border-color: transparent;
+    color: #fffaf6;
+    background: #a9245d;
+  }
+  .note-action {
+    width: 100%;
+    border-radius: 9999px;
+    border: 1px solid rgba(169, 36, 93, 0.24);
+    background: rgba(255, 253, 251, 0.92);
+    padding: 0.5rem 0.8rem;
+    font-family: var(--font-ui);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #881647;
+    transition: background 0.2s;
+  }
+  .note-action:hover:not(:disabled) {
+    background: #ffffff;
+  }
+  .note-action:disabled {
+    opacity: 0.6;
+  }
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(5.2rem + env(safe-area-inset-bottom));
+    z-index: 60;
+    max-width: 92vw;
+    padding: 0.65rem 1.2rem;
+    border-radius: 9999px;
+    background: rgba(16, 9, 22, 0.94);
+    border: 1px solid rgba(255, 216, 138, 0.32);
+    color: #fbf6f0;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    text-align: center;
+    backdrop-filter: blur(12px);
+    box-shadow: 0 16px 32px -14px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 140%);
+    transition:
+      opacity 0.28s,
+      transform 0.28s;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
   }
 }
 

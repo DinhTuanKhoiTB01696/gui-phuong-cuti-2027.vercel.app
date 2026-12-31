@@ -61,8 +61,8 @@ const VERTEX_SHADER = /* glsl */ `
       ? (0.45 + 0.55 * step(0.35, fract(uTime * 14.0 + position.x * 7.1 + position.y * 5.3)))
       : 1.0;
 
-    gl_PointSize = clamp(aSize * uPixelRatio * (10.5 / max(1.8, -mvPos.z)), 0.0, 26.0);
-    vColor = aColor * 1.18; // Dịu mắt, có sắc màu rõ dưới UnrealBloomPass threshold 0.90
+    gl_PointSize = clamp(aSize * uPixelRatio * (11.0 / max(1.8, -mvPos.z)), 0.0, 32.0);
+    vColor = aColor * 1.48; // HDR intensity cho UnrealBloomPass
     vAlpha = aAlpha * flicker;
   }
 `;
@@ -78,9 +78,9 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (d > 1.0) discard;
 
     // Tia sáng sắc tâm trắng + vầng lửa mềm mượt
-    float core = exp(-d * d * 7.5);
-    float glow = pow(1.0 - d, 2.3);
-    vec3 col = mix(vColor, vec3(1.18, 1.12, 1.14), core * 0.45);
+    float core = exp(-d * d * 7.0);
+    float glow = pow(1.0 - d, 2.2);
+    vec3 col = mix(vColor, vec3(1.55, 1.5, 1.52), core * 0.65);
 
     gl_FragColor = vec4(col, glow * vAlpha);
   }
@@ -96,7 +96,6 @@ export interface Fireworks3DSystem {
   setDensity: (d: FireworkDensity) => void;
   burstAt: (x: number, y: number, z: number, kind?: BurstKind) => void;
   launchSalvo: (count?: number) => void;
-  launchHeartSalvo: (count?: number) => void;
   update: (time: number, dt: number) => void;
   dispose: () => void;
 }
@@ -299,32 +298,6 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     }
   };
 
-  /** Bắn loạt pháo hoa trái tim 3D bình an (dùng cho nút Amen ở Hồng Ân 2027) */
-  const launchHeartSalvo = (count = 5) => {
-    const spreadX = [-3.6, -1.8, 0, 1.8, 3.6];
-    for (let i = 0; i < count; i++) {
-      window.setTimeout(() => {
-        const x = spreadX[i % spreadX.length] + rand(-0.35, 0.35);
-        const targetY = rand(1.4, 2.9);
-        const z = rand(-3.6, -1.8);
-        const startY = -3.8;
-        const g = 2.4;
-        const vy = Math.sqrt(2 * g * (targetY - startY));
-        rockets.push({
-          x,
-          y: startY,
-          z,
-          vx: rand(-0.15, 0.15),
-          vy,
-          vz: 0,
-          targetY,
-          kind: 'heart',
-          color: [1.0, 0.62, 0.78],
-        });
-      }, i * 260);
-    }
-  };
-
   const geo = new THREE.BufferGeometry();
   const posAttr = new THREE.BufferAttribute(positions, 3);
   const colAttr = new THREE.BufferAttribute(colors, 3);
@@ -466,5 +439,5 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     mat.dispose();
   };
 
-  return { points, setDensity, burstAt, launchSalvo, launchHeartSalvo, update, dispose };
+  return { points, setDensity, burstAt, launchSalvo, update, dispose };
 }
