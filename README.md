@@ -2,41 +2,34 @@
 
 > ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤍 ❤️‍🔥 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 🫶 🫰 🤟 😍 😘 😻 💌
 
-Trang web chúc mừng Năm Mới 2027 chủ đề **"Pháo Hoa Hồng 2027 × Bưu Thiếp Sến 2 Mặt"** dành tặng **Nguyễn Mỹ Phương**, dựng trên React + Vite + TypeScript + Tailwind CSS + Framer Motion.
+Trang web chúc mừng Năm Mới 2027 dựng bằng **Pure Three.js + Custom GLSL Shaders + EffectComposer (`UnrealBloomPass`) + GSAP + React + Tailwind CSS**, tuân thủ chuẩn thiết kế tinh gọn `taste-skill`.
 
 ---
 
-## 🎨 Tài nguyên đã tích hợp sẵn
-
-### Hoa lá & Sticker mặt trước (`public/art/`)
-- `public/art/card-bg-roses.jpg` — Nền hoa hồng & lan tím (Tấm 1, 3, 5)
-- `public/art/card-bg-fireworks.jpg` — Nền hoa anh đào & pháo hoa vàng (Tấm 2, 4)
-- `public/art/sticker-chihuahua.png` — Sticker Chihuahua đội vương miện nơ hồng (tách nền)
-- `public/art/sticker-kitten.png` — Sticker mèo trắng ôm hoa hồng (tách nền)
-
-### Nhạc nền duy nhất (`public/music/`)
-- `public/music/golden-hour.m4a` — **golden hour — JVKE** (đã tối ưu AAC 128k, 44.1kHz, stereo, `+faststart` để load tức thì trên iPhone/4G)
+## ✨ Hệ thống đồ họa WebGL (`<WebGLStage />`)
+- **GPU Pixel-to-Portrait Particle Engine (`ShaderMaterial`):** 90.000 hạt (Desktop) / 42.000 hạt (Mobile) morph mượt qua GSAP từ chữ **2027 & thiên hà xoáy** → **Trái Tim 3D phồng thể tích** → **Chân dung 3D nổi khối theo độ sáng** đọc từ `public/art/phuong-particle-portrait.png`, tương tác đẩy hạt xoáy 3D theo chuột/ngón tay & kéo xoay `±25°`.
+- **Đàn bướm 3D phát sáng vỗ cánh (`InstancedMesh` + GLSL):** 48 chú bướm (36 trên mobile) bay xoáy thắp sáng `2027` và hội tụ xoay quanh chân dung ở Grand Finale.
+- **Pháo bông 3D Volumetric trên GPU:** Chrysanthemum / Willow / Ring / Heart 3D phát quang rực rỡ qua `UnrealBloomPass`, chạm trời raycast bắn pháo bông đúng tọa độ 3D.
+- **Cánh hoa anh đào & hoa hồng 3D (`InstancedMesh`) + Mặt hồ phản chiếu GLSL.**
 
 ---
 
-## 📸 Vị trí thả 5 ảnh kỷ niệm Polaroid (`public/images/`)
+## 🎨 Tài nguyên trong `public/`
 
-Thả 5 tấm ảnh vào `public/images/` đúng tên file bên dưới (tỉ lệ dọc `4:5` đẹp nhất). Khi chưa có ảnh, web tự hiển thị khung chờ Polaroid màu hồng pastel:
+### Nghệ thuật & Chân dung (`public/art/`)
+| Đường dẫn | Trạng thái | Vai trò |
+| :--- | :---: | :--- |
+| `public/art/card-bg-roses.jpg` | ✅ Có sẵn | Nền hoa hồng mặt trước Thiệp Sến |
+| `public/art/card-bg-fireworks.jpg` | ✅ Có sẵn | Dải hoa pháo hoa đầu thẻ Hồng Ân 2027 |
+| `public/art/sticker-chihuahua.png` | ✅ Có sẵn | Sticker tách nền góc dưới phải thiệp |
+| `public/art/sticker-kitten.png` | ✅ Có sẵn | Sticker tách nền góc dưới trái thiệp |
+| `public/art/phuong-particle-portrait.png` | ⏳ Chờ thả ảnh | Chân dung 800×800 nền trong suốt cho Grand Finale 3D (có sẵn fallback cẩm tú cầu 3D khi chưa thêm) |
 
-| STT | Đường dẫn file | Tấm bưu thiếp |
-| :-: | :--- | :--- |
-| 01 | `public/images/ny-01.jpg` | Tấm 1 — Đêm Noel "Peak Nhất" 2026 |
-| 02 | `public/images/ny-02.jpg` | Tấm 2 — 1 Tháng Trôi Nhanh & Thay Đổi Vì Bà |
-| 03 | `public/images/ny-03.jpg` | Tấm 3 — Ước Mơ 2027: Đi Một Nơi Thật Xa |
-| 04 | `public/images/ny-04.jpg` | Tấm 4 — Hồng Ân & Lời Chúa Ngày Đầu Năm 01/01 |
-| 05 | `public/images/ny-05.jpg` | Tấm 5 — Chốt Kèo 2027 Nha Người Đẹp |
+### Nhạc nền (`public/music/`)
+- `public/music/golden-hour.m4a` — **golden hour — JVKE** (AAC 128k, 44.1kHz, stereo, `+faststart`, phát trực tiếp qua `<audio>` chuẩn iOS/Android).
 
----
-
-## 📌 Đồng bộ Bảng Lưu Bút giữa 2 thiết bị (tùy chọn)
-
-Mặc định các tờ note của Phương được lưu ở `localStorage`, kèm nút **chép lời nhắn gửi Messenger/Zalo** và **tải ảnh PNG tờ note kỷ niệm**.  
-Nếu muốn tự động đồng bộ sang máy khác (vd: Google Sheets qua Apps Script), đặt biến môi trường `VITE_NOTES_API_URL` (xem `.env.example` và `src/utils/notesSync.ts`).
+### Ảnh Polaroid (`public/images/`)
+- `public/images/ny-01.jpg` — Ảnh Polaroid kỷ niệm Noel 2026 ở mặt sau `POST CARD` (tự hiển thị khung chờ pastel khi chưa thêm ảnh).
 
 ---
 

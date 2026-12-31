@@ -6,7 +6,11 @@ import { ShimmerButton } from './ui/ShimmerButton';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function IntroScreen({ onEnter }: { onEnter: () => void }) {
+/**
+ * Màn mở đầu chuẩn taste-skill: nhường trọn không gian giữa cho chữ 2027 3D WebGL tỏa sáng,
+ * trên là tên Nguyễn Mỹ Phương thanh lịch, dưới là đồng hồ đếm ngược gọn & 1 nút duy nhất.
+ */
+export function IntroScreen({ onIgnite }: { onIgnite: () => void }) {
   const { done, days, hours, minutes, seconds } = useCountdown();
   const units = [
     ...(days > 0 ? [{ v: days, l: 'Ngày' }] : []),
@@ -16,75 +20,59 @@ export function IntroScreen({ onEnter }: { onEnter: () => void }) {
   ];
 
   return (
-    <section className="flex min-h-[100dvh] flex-col items-center justify-center px-5 py-20 text-center">
-      <BlurFade delay={0.05}>
-        <p className="font-script text-2xl text-champagne/90 sm:text-3xl">01 · 01 · 2027</p>
-      </BlurFade>
+    <section className="pointer-events-none flex min-h-[100dvh] flex-col items-center justify-between px-5 pb-12 pt-16 text-center sm:pb-14 sm:pt-20">
+      {/* Đầu màn hình: Ngày & Tên người nhận */}
+      <div className="max-w-xl">
+        <BlurFade delay={0.05}>
+          <p className="font-script text-2xl text-champagne/90 sm:text-[1.75rem]">01 · 01 · 2027</p>
+        </BlurFade>
+        <BlurFade delay={0.16}>
+          <h1 className="mt-1 pb-1 font-serif text-4xl font-semibold italic leading-[1.15] tracking-wide text-paper sm:text-6xl">
+            Nguyễn Mỹ Phương
+          </h1>
+        </BlurFade>
+      </div>
 
-      <BlurFade delay={0.16}>
-        <p className="mt-3 font-ui text-xs font-medium uppercase tracking-[0.34em] text-blush/80">
-          Món quà nhỏ đầu năm gửi
-        </p>
-        <h1 className="mt-2 font-serif text-4xl font-semibold italic tracking-wide text-paper sm:text-6xl">
-          Nguyễn Mỹ Phương
-        </h1>
-      </BlurFade>
+      {/* Khoảng thở ở giữa để chữ 2027 GPU & bướm 3D tỏa sáng nguyên vẹn */}
+      <div className="flex-1" aria-hidden />
 
-      <BlurFade delay={0.28}>
-        <div className="year-foil mt-1 font-serif text-[6rem] font-bold leading-[0.92] tracking-tight sm:text-[9.5rem]">
-          2027
-        </div>
-      </BlurFade>
-
-      <BlurFade delay={0.42} className="mt-7">
-        {done ? (
-          <p className="font-serif text-3xl font-semibold italic tracking-wide text-champagne sm:text-4xl">
-            HAPPY NEW YEAR 2027 ✨
-          </p>
-        ) : (
-          <>
-            <p className="mb-3.5 font-ui text-xs tracking-wide text-paper/65">
-              Đếm ngược tới khoảnh khắc giao thừa 2027
+      {/* Đáy màn hình: Đếm ngược tinh gọn + Nút Thắp sáng 2027 */}
+      <div className="pointer-events-auto flex flex-col items-center">
+        <BlurFade delay={0.3}>
+          {done ? (
+            <p className="pb-1 font-serif text-2xl font-semibold italic leading-[1.15] text-champagne sm:text-3xl">
+              Happy New Year 2027
             </p>
-            <div className="flex items-start justify-center gap-2 sm:gap-3.5" role="timer" aria-live="off">
+          ) : (
+            <div className="flex items-center justify-center gap-2 sm:gap-3" role="timer" aria-live="off">
               {units.map((u, i) => (
-                <div key={u.l} className="flex items-start gap-2 sm:gap-3.5">
-                  <div className="count-box">
-                    <span className="font-serif text-3xl font-bold tabular-nums text-paper sm:text-5xl">
+                <div key={u.l} className="flex items-center gap-2 sm:gap-3">
+                  <div className="count-cell">
+                    <span className="font-serif text-2xl font-bold tabular-nums text-paper sm:text-4xl">
                       {pad(u.v)}
                     </span>
-                    <span className="mt-1 font-ui text-[10px] font-medium uppercase tracking-[0.2em] text-blush/75">
-                      {u.l}
-                    </span>
+                    <span className="mt-0.5 font-ui text-[10px] font-medium text-paper/65">{u.l}</span>
                   </div>
-                  {i < units.length - 1 && (
-                    <span className="pt-3 font-serif text-2xl text-champagne/45 sm:pt-4 sm:text-4xl">:</span>
-                  )}
+                  {i < units.length - 1 && <span className="font-serif text-xl text-champagne/45">:</span>}
                 </div>
               ))}
             </div>
-          </>
-        )}
-      </BlurFade>
+          )}
+        </BlurFade>
 
-      <BlurFade delay={0.56} className="mt-10">
-        <ShimmerButton
-          data-no-sky
-          // Gọi trực tiếp audio.play() ĐỒNG BỘ trong cả onPointerDown lẫn onClick cho iOS Safari & Android Chrome
-          onPointerDown={() => audioEngine.startSync()}
-          onClick={onEnter}
-          className="px-8 py-4 text-base sm:px-9 sm:py-4 sm:text-lg"
-        >
-          <Sparkles className="h-4 w-4 text-champagne" />
-          <span>Chạm để châm pháo hoa 2027 🫶</span>
-        </ShimmerButton>
-      </BlurFade>
-
-      <BlurFade delay={0.68}>
-        <p className="mt-4 font-ui text-xs text-paper/50">
-          Bật âm lượng lên để nghe <span className="text-blush/80">golden hour</span> nha • Chạm bầu trời để bắn pháo hoa
-        </p>
-      </BlurFade>
+        <BlurFade delay={0.44} className="mt-7">
+          <ShimmerButton
+            data-no-sky
+            // Mở khóa nhạc ĐỒNG BỘ trực tiếp trong cử chỉ chạm cho iOS Safari & Android Chrome
+            onPointerDown={() => audioEngine.startSync()}
+            onClick={onIgnite}
+            className="whitespace-nowrap px-8 py-3.5 text-sm sm:px-9 sm:py-4 sm:text-base"
+          >
+            <Sparkles className="h-4 w-4 text-champagne" strokeWidth={1.8} />
+            <span>Thắp sáng 2027 ✨</span>
+          </ShimmerButton>
+        </BlurFade>
+      </div>
     </section>
   );
 }
