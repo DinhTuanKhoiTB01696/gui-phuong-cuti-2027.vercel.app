@@ -23,7 +23,7 @@ Trang web chúc mừng Năm Mới 2027 dựng bằng **Pure Three.js + Custom GL
 | `public/art/card-bg-fireworks.jpg` | ✅ Có sẵn | Dải hoa pháo hoa đầu thẻ Hồng Ân 2027 |
 | `public/art/sticker-chihuahua.png` | ✅ Có sẵn | Sticker tách nền góc dưới phải thiệp |
 | `public/art/sticker-kitten.png` | ✅ Có sẵn | Sticker tách nền góc dưới trái thiệp |
-| `public/art/phuong-particle-portrait.png` | ⏳ Chờ thả ảnh | Chân dung 800×800 nền trong suốt cho Grand Finale 3D (có sẵn fallback cẩm tú cầu 3D khi chưa thêm) |
+| `public/art/phuong-particle-portrait.png` | ✅ Có sẵn | Chân dung 800×800 nền trong suốt cho Grand Finale 90.000 hạt pixel 3D |
 
 ### Nhạc nền (`public/music/`)
 - `public/music/golden-hour.m4a` — **golden hour — JVKE** (AAC 128k, 44.1kHz, stereo, `+faststart`, phát trực tiếp qua `<audio>` chuẩn iOS/Android).

@@ -169,7 +169,12 @@ export default function App() {
             }`}
           >
             {activeTab === 'letter' && <FeaturedPostcard onClose={handleCloseLetter} />}
-            {activeTab === 'blessing' && <BlessingCard onOpenFinale={handleOpenFinale} />}
+            {activeTab === 'blessing' && (
+              <BlessingCard
+                onHeartFireworks={() => webglRef.current?.launchHeartSalvo(5)}
+                onOpenFinale={handleOpenFinale}
+              />
+            )}
             {activeTab === 'guestbook' && (
               <PromiseAndGuestbook
                 onOpenFinale={handleOpenFinale}

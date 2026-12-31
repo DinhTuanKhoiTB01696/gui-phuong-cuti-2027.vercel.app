@@ -260,7 +260,7 @@ export async function loadPortraitParticles(
 
         const data = ctx.getImageData(0, 0, size, size).data;
 
-        // Gom tất cả pixel hợp lệ (alpha > 20)
+        // Gom tất cả pixel hợp lệ: lọc sạch viền tối bán trong suốt (dark feather) để chân dung nổi sắc trên nền đêm
         const validIndices: number[] = [];
         let minX = size;
         let maxX = 0;
@@ -270,13 +270,17 @@ export async function loadPortraitParticles(
         for (let y = 0; y < size; y++) {
           for (let x = 0; x < size; x++) {
             const idx = y * size + x;
-            if (data[idx * 4 + 3] > 20) {
-              validIndices.push(idx);
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              if (y < minY) minY = y;
-              if (y > maxY) maxY = y;
-            }
+            const p4 = idx * 4;
+            const a = data[p4 + 3];
+            if (a <= 20) continue;
+            const lum = (0.299 * data[p4] + 0.587 * data[p4 + 1] + 0.114 * data[p4 + 2]) / 255;
+            // Loại bỏ pixel viền mờ rất tối (alpha thấp + gần đen) nhưng giữ trọn tóc đen đục & toàn bộ khuôn mặt/hoa
+            if (a < 155 && lum < 0.22) continue;
+            validIndices.push(idx);
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
           }
         }
 
@@ -285,7 +289,7 @@ export async function loadPortraitParticles(
           return;
         }
 
-        // Xáo trộn đều deterministic để trải kín khuôn mặt & bó hoa không bị sọc ngang
+        // Xáo trộn đều deterministic để trải kín khuôn mặt & bó cẩm tú cầu không bị sọc ngang
         const rng = seededRng(2027);
         for (let i = validIndices.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
@@ -321,21 +325,23 @@ export async function loadPortraitParticles(
           const wx = ((px / size) - 0.5) * worldSize;
           const wy = (0.5 - (py / size)) * worldSize + centerOffsetY;
 
-          // Luminance Z-relief: vùng sáng (khuôn mặt, cánh hoa) nhô nổi khối về phía camera
+          // Luminance Z-relief: khuôn mặt, ánh da & cánh cẩm tú cầu nhô nổi khối 3D rõ nét
           const radial = Math.hypot((px - cx) / (span * 0.5), (py - cy) / (span * 0.5));
-          const dome = Math.max(0, 1.0 - radial * radial * 0.6) * 0.32;
-          const wz = (lum - 0.42) * 0.62 + dome + (rng() - 0.5) * 0.018;
+          const dome = Math.max(0, 1.0 - radial * radial * 0.55) * 0.34;
+          const wz = (lum - 0.42) * 0.64 + dome + (rng() - 0.5) * 0.014;
 
           const i3 = i * 3;
           positions[i3] = wx;
           positions[i3 + 1] = wy;
           positions[i3 + 2] = wz;
 
-          // Giữ trung thực sắc da & màu hồng cẩm tú cầu, tránh cháy trắng dưới UnrealBloomPass
-          const boost = 0.94 + a * 0.08;
-          colors[i3] = Math.min(1.0, r * boost);
-          colors[i3 + 1] = Math.min(1.0, g * boost);
-          colors[i3 + 2] = Math.min(1.0, b * boost);
+          // Giữ trung thực sắc da & từng cánh hồng cẩm tú cầu, hạ nhẹ đỉnh sáng để không bị cháy trắng dưới Bloom
+          const edgeAlpha = Math.min(1.0, Math.max(0.35, a));
+          const softCap = lum > 0.85 ? 0.88 : 0.96;
+          const tone = softCap * edgeAlpha;
+          colors[i3] = Math.min(0.96, r * tone);
+          colors[i3 + 1] = Math.min(0.96, g * tone);
+          colors[i3 + 2] = Math.min(0.96, b * tone);
         }
 
         resolve({ positions, colors, loaded: true, image: img });

@@ -101,7 +101,7 @@ function PhuongNote({
         <div className="mt-3 flex flex-col gap-2">
           <button type="button" onClick={copy} className="note-action inline-flex items-center justify-center gap-1.5">
             <Copy className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>Chép lời nhắn gửi Khôi (Messenger/Zalo)</span>
+            <span>Chép gửi Khôi 📋</span>
           </button>
           <button
             type="button"
@@ -110,7 +110,7 @@ function PhuongNote({
             className="note-action inline-flex items-center justify-center gap-1.5"
           >
             <Camera className="h-3.5 w-3.5" strokeWidth={1.8} />
-            <span>{busy ? 'Đang vẽ ảnh...' : 'Tải ảnh tờ note kỷ niệm'}</span>
+            <span>{busy ? 'Đang vẽ ảnh...' : 'Tải ảnh tờ note 📸'}</span>
           </button>
           <button
             type="button"
@@ -238,7 +238,7 @@ export function PromiseAndGuestbook({ onOpenFinale, onCelebrate3D }: PromiseAndG
             Chốt kèo 2027 nha người đẹp?
           </h2>
           <p className="mt-2 font-hand text-base leading-relaxed text-[#4b2337] sm:text-[17px]">
-            Đọc hết mấy dòng sến này rồi… Năm 2027 tiếp tục đồng hành & đi chơi cùng tui tiếp nha? 🥺🩷
+            Năm 2027 tiếp tục đồng hành & đi chơi xa cùng tui tiếp nha người đẹp? 🥺🩷
           </p>
 
           {accepted ? (

@@ -96,6 +96,7 @@ export interface Fireworks3DSystem {
   setDensity: (d: FireworkDensity) => void;
   burstAt: (x: number, y: number, z: number, kind?: BurstKind) => void;
   launchSalvo: (count?: number) => void;
+  launchHeartSalvo: (count?: number) => void;
   update: (time: number, dt: number) => void;
   dispose: () => void;
 }
@@ -298,6 +299,32 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     }
   };
 
+  /** Bắn loạt pháo hoa trái tim 3D bình an (dùng cho nút Amen ở Hồng Ân 2027) */
+  const launchHeartSalvo = (count = 5) => {
+    const spreadX = [-3.6, -1.8, 0, 1.8, 3.6];
+    for (let i = 0; i < count; i++) {
+      window.setTimeout(() => {
+        const x = spreadX[i % spreadX.length] + rand(-0.35, 0.35);
+        const targetY = rand(1.4, 2.9);
+        const z = rand(-3.6, -1.8);
+        const startY = -3.8;
+        const g = 2.4;
+        const vy = Math.sqrt(2 * g * (targetY - startY));
+        rockets.push({
+          x,
+          y: startY,
+          z,
+          vx: rand(-0.15, 0.15),
+          vy,
+          vz: 0,
+          targetY,
+          kind: 'heart',
+          color: [1.0, 0.62, 0.78],
+        });
+      }, i * 260);
+    }
+  };
+
   const geo = new THREE.BufferGeometry();
   const posAttr = new THREE.BufferAttribute(positions, 3);
   const colAttr = new THREE.BufferAttribute(colors, 3);
@@ -439,5 +466,5 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     mat.dispose();
   };
 
-  return { points, setDensity, burstAt, launchSalvo, update, dispose };
+  return { points, setDensity, burstAt, launchSalvo, launchHeartSalvo, update, dispose };
 }

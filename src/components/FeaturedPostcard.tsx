@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
-import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from 'framer-motion';
 import { Maximize2, Pause, Play, RotateCw, X } from 'lucide-react';
 import { audioEngine, useAudioState } from '../audio/audioEngine';
 import { PaperGrain } from './ui/PaperGrain';
@@ -134,9 +134,9 @@ const LETTER_PARAGRAPHS = [
 
 const POEM_LINES = [
   'Hôm nay năm mới tới rồi',
-  'Bồi hồi tui kể chuyện cười Noel',
-  'Tháng 12 chạy đủ KPI',
-  'Gặp được người đẹp, năm nay quá hời 🌹✨',
+  'Bồi hồi tui chúc mấy lời như sau',
+  'Chúc bà cuộc sống muôn màu',
+  'Tiền vô như nước, buồn rầu bay xa',
 ];
 
 /* ───────────── Góc dưới trái: Thẻ nhạc mini Spotify + Polaroid mini dán 2 miếng washi tape hồng ───────────── */
@@ -154,7 +154,7 @@ function SpotifyPolaroidCluster() {
         <div
           className="absolute left-3 top-0 z-10 w-[86px] -rotate-[7deg] rounded-[3px] bg-white p-1.5 pb-4 shadow-[0_12px_22px_-10px_rgba(36,8,18,0.55)] sm:w-[96px]"
         >
-          <div className="relative aspect-square w-full overflow-hidden rounded-[2px] bg-[#fbe0ea]">
+          <div className="relative aspect-square w-full overflow-hidden rounded-[2px] bg-gradient-to-b from-[#2b1422] via-[#3c1b2e] to-[#582940]">
             <img
               src={polaroidSrc}
               alt="Nguyễn Mỹ Phương"
@@ -356,6 +356,17 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
   const springY = useSpring(rawY, { stiffness: 125, damping: 18, mass: 0.85 });
   const springX = useSpring(rawX, { stiffness: 140, damping: 20, mass: 0.75 });
 
+  // Ánh sáng lướt mềm theo góc xoay 3D
+  const sheenPos = useTransform(springY, (y) => {
+    const mod = ((y % 180) + 180) % 180;
+    return 15 + (mod / 180) * 70;
+  });
+  const sheenOpacity = useTransform(springY, (y) => {
+    const rad = (y * Math.PI) / 180;
+    return Math.abs(Math.sin(rad)) * 0.28 + 0.04;
+  });
+  const sheenBg = useMotionTemplate`linear-gradient(115deg, transparent ${sheenPos}%, rgba(255, 248, 236, 0.72) calc(${sheenPos}% + 10%), transparent calc(${sheenPos}% + 22%))`;
+
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -511,14 +522,31 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
               rotateX: springX,
             }}
           >
+            {/* Lớp độ dày mép giấy 3D nằm kẹp giữa 2 mặt khi xoay 360° */}
+            <div
+              aria-hidden
+              className="pointer-events-none col-start-1 row-start-1 rounded-[22px] bg-[#ead5dc]"
+              style={{ transform: 'translateZ(-1px)' }}
+            />
+
             {/* Mặt 0°: Tờ thư viết tay răng cưa lồng phong bì hồng phấn */}
-            <div className="face face-front">
+            <div className="face face-front relative">
               <HeartpostLetterFace />
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 z-30 rounded-[18px] mix-blend-soft-light"
+                style={{ background: sheenBg, opacity: sheenOpacity }}
+              />
             </div>
 
             {/* Mặt 180°: Thiệp Sến Hoa Hồng hài hước */}
-            <div className="face face-back">
+            <div className="face face-back relative">
               <SenPostcardFace />
+              <motion.div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 z-30 rounded-[22px] mix-blend-soft-light"
+                style={{ background: sheenBg, opacity: sheenOpacity }}
+              />
             </div>
           </motion.div>
         </div>

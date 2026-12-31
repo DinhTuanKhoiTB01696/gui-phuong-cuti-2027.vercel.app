@@ -5,18 +5,7 @@ const PALETTE = ['#ff9ec4', '#ec4899', '#ffd79a', '#fff5ec', '#e9c6ff'];
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-/** Pháo giấy hồng phấn & vàng champagne khi mở phong bì 3D */
-export function burstEnvelopeConfetti() {
-  if (prefersReducedMotion()) return;
-  const base = { colors: PALETTE, disableForReducedMotion: true, scalar: 0.95 };
-  confetti({ ...base, particleCount: 55, spread: 72, startVelocity: 42, origin: { x: 0.5, y: 0.56 } });
-  window.setTimeout(() => {
-    confetti({ ...base, particleCount: 32, angle: 62, spread: 54, startVelocity: 36, origin: { x: 0.25, y: 0.6 } });
-    confetti({ ...base, particleCount: 32, angle: 118, spread: 54, startVelocity: 36, origin: { x: 0.75, y: 0.6 } });
-  }, 220);
-}
-
-/** Màn pháo giấy rực rỡ cho nút "Chốt đơn liền 🩷" ở Tấm 5 */
+/** Màn pháo giấy rực rỡ khi chốt kèo 2027 */
 export function burstCelebrationConfetti() {
   if (prefersReducedMotion()) return;
   const base = { colors: PALETTE, disableForReducedMotion: true };

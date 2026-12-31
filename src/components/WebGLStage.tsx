@@ -17,6 +17,7 @@ export type PortraitBlendMode = 'particles' | 'photo';
 export interface WebGLStageHandle {
   burstFireworkAtClient: (clientX: number, clientY: number) => void;
   launchSalvo: (count?: number) => void;
+  launchHeartSalvo: (count?: number) => void;
 }
 
 interface WebGLStageProps {
@@ -28,6 +29,45 @@ interface WebGLStageProps {
 
 const MAX_ORBIT_YAW = THREE.MathUtils.degToRad(25);
 const MAX_ORBIT_PITCH = THREE.MathUtils.degToRad(14);
+
+/** Mái vòm trời đêm nhung sâu (#120614 → #240b26) trong WebGL (chuyển màu mượt theo màn) */
+function createVelvetSkyDome() {
+  const geo = new THREE.SphereGeometry(42, 24, 16);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      uTopColor: { value: new THREE.Color('#120614') },
+      uBottomColor: { value: new THREE.Color('#240b26') },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTopColor;
+      uniform vec3 uBottomColor;
+      varying vec3 vDir;
+      void main() {
+        float h = smoothstep(-0.35, 0.55, vDir.y);
+        vec3 col = mix(uBottomColor, uTopColor, h);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  return {
+    mesh,
+    mat,
+    dispose: () => {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}
 
 /** Nền sao sâu trong cùng không gian Three.js */
 function createStarfield(isMobile: boolean) {
@@ -83,6 +123,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     scene: THREE.Scene;
     camera: THREE.PerspectiveCamera;
     bloomPass: UnrealBloomPass;
+    skyMat: THREE.ShaderMaterial;
     particles: ReturnType<typeof createPortraitParticleSystem>;
     butterflies: ReturnType<typeof createButterflySystem>;
     fireworks: ReturnType<typeof createFireworks3DSystem>;
@@ -124,6 +165,9 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     launchSalvo(count = 5) {
       engineRef.current?.fireworks.launchSalvo(count);
     },
+    launchHeartSalvo(count = 5) {
+      engineRef.current?.fireworks.launchHeartSalvo(count);
+    },
   }));
 
   // ───────── KHỞI TẠO THREE.JS + EFFECTCOMPOSER + 4 HỆ THỐNG GLSL (CHỈ 1 LẦN) ─────────
@@ -141,9 +185,12 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
     const scene = new THREE.Scene();
-    const bgColor = new THREE.Color('#0d0611');
+    const bgColor = new THREE.Color('#120614');
     scene.background = bgColor;
-    scene.fog = new THREE.FogExp2('#0d0611', 0.035);
+    scene.fog = new THREE.FogExp2('#18081b', 0.028);
+
+    const skyDome = createVelvetSkyDome();
+    scene.add(skyDome.mesh);
 
     const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 60);
     const baseCamZ = isMobile ? 9.6 : 7.8;
@@ -171,9 +218,9 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     const renderPass = new RenderPass(scene, camera);
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(width, height),
-      0.56, // strength tinh tế
+      0.54, // strength tinh tế
       0.42, // radius mềm
-      0.82, // threshold cao để pháo bông & bướm phát sáng rực, chân dung Phương vẫn cực sắc nét
+      0.85, // threshold cao để pháo bông & bướm phát sáng rực, chân dung & cánh hoa cẩm tú cầu vẫn sắc nét không cháy trắng
     );
     const outputPass = new OutputPass();
     composer.addPass(renderPass);
@@ -205,6 +252,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       scene,
       camera,
       bloomPass,
+      skyMat: skyDome.mat,
       particles,
       butterflies,
       fireworks,
@@ -500,6 +548,8 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       gsap.killTweensOf(particles.backplate.material);
       gsap.killTweensOf(bloomPass);
       gsap.killTweensOf(bgColor);
+      gsap.killTweensOf(skyDome.mat.uniforms.uTopColor.value);
+      gsap.killTweensOf(skyDome.mat.uniforms.uBottomColor.value);
 
       window.removeEventListener('resize', onResize);
       window.removeEventListener('pointerdown', onPointerDown);
@@ -509,6 +559,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       document.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
 
+      skyDome.dispose();
       starfield.dispose();
       particles.dispose();
       butterflies.dispose();
@@ -535,18 +586,36 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       eng.butterflyTimer = null;
     }
 
-    const setSkyTone = (hex: string, bloomStrength: number, waterGlow: number) => {
-      const target = new THREE.Color(hex);
+    const setSkyTone = (topHex: string, bottomHex: string, bloomStrength: number, waterGlow: number) => {
+      const topTarget = new THREE.Color(topHex);
+      const botTarget = new THREE.Color(bottomHex);
       gsap.killTweensOf(eng.bgColor);
+      gsap.killTweensOf(eng.skyMat.uniforms.uTopColor.value);
+      gsap.killTweensOf(eng.skyMat.uniforms.uBottomColor.value);
+
       gsap.to(eng.bgColor, {
-        r: target.r,
-        g: target.g,
-        b: target.b,
+        r: topTarget.r,
+        g: topTarget.g,
+        b: topTarget.b,
         duration: 1.4,
         ease: 'power2.out',
         onUpdate: () => {
           if (eng.scene.fog instanceof THREE.FogExp2) eng.scene.fog.color.copy(eng.bgColor);
         },
+      });
+      gsap.to(eng.skyMat.uniforms.uTopColor.value, {
+        r: topTarget.r,
+        g: topTarget.g,
+        b: topTarget.b,
+        duration: 1.4,
+        ease: 'power2.out',
+      });
+      gsap.to(eng.skyMat.uniforms.uBottomColor.value, {
+        r: botTarget.r,
+        g: botTarget.g,
+        b: botTarget.b,
+        duration: 1.4,
+        ease: 'power2.out',
       });
       gsap.to(eng.bloomPass, { strength: bloomStrength, duration: 1.2, ease: 'power2.out' });
       eng.waterGlow = waterGlow;
@@ -555,7 +624,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
     if (stage === 'intro') {
       eng.butterflies.setMode('introIdle');
       eng.fireworks.setDensity('calm');
-      setSkyTone('#0e0613', 0.54, 0.85);
+      setSkyTone('#120614', '#240b26', 0.54, 0.85);
       eng.applyPortraitBlend(eng.portraitMode);
       if (eng.currentStateIdx !== 0) eng.morphTo(0, 1.8, 0.25);
     } else if (stage === 'igniting') {
@@ -563,14 +632,14 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       eng.butterflies.setMode('introSwirl');
       eng.fireworks.setDensity('finale');
       eng.fireworks.launchSalvo(6);
-      setSkyTone('#120718', 0.72, 1.25);
+      setSkyTone('#140718', '#290d2c', 0.7, 1.25);
       eng.applyPortraitBlend(eng.portraitMode);
       eng.morphTo(0, 2.2, 0.52);
     } else if (stage === 'reading') {
       // Nền Trái Tim 3D phồng thể tích + bướm bay dịu ở rìa xa
       eng.butterflies.setMode('reading');
       eng.fireworks.setDensity('reading');
-      setSkyTone('#0e0612', 0.44, 0.65);
+      setSkyTone('#120614', '#240b26', 0.44, 0.65);
       eng.targetYaw = 0;
       eng.targetPitch = 0;
       eng.applyPortraitBlend(eng.portraitMode);
@@ -580,7 +649,7 @@ export const WebGLStage = forwardRef<WebGLStageHandle, WebGLStageProps>(function
       eng.butterflies.setMode('finaleConverge');
       eng.fireworks.setDensity('finale');
       eng.fireworks.launchSalvo(7);
-      setSkyTone('#07030a', 0.58, 1.15);
+      setSkyTone('#08030b', '#140618', 0.56, 1.15);
       eng.targetYaw = 0;
       eng.targetPitch = 0;
       eng.applyPortraitBlend('particles', true);
