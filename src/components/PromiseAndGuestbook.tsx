@@ -1,8 +1,9 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { motion } from 'framer-motion';
-import { Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { burstCelebrationConfetti } from '../fx/confetti';
 import { emojiRain } from '../fx/emojiRain';
+import { StepBadge } from './StepBadge';
 import { PaperGrain } from './ui/PaperGrain';
 import { ShimmerButton } from './ui/ShimmerButton';
 
@@ -19,7 +20,7 @@ interface PromiseAndGuestbookProps {
   onCelebrate3D: () => void;
 }
 
-/** Mục 3: Chốt Kèo 2027 gọn gàng (đã dọn bỏ hoàn toàn form Lưu Bút localStorage giả) */
+/** Bước 3/4: Chốt Kèo 2027 gọn gàng — bấm chốt nổ confetti & mở ngay nút bước cuối phát sáng */
 export function PromiseAndGuestbook({ onOpenFinale, onCelebrate3D }: PromiseAndGuestbookProps) {
   const [accepted, setAccepted] = useState(false);
   const [dodgePos, setDodgePos] = useState({ x: 0, y: 0 });
@@ -68,8 +69,10 @@ export function PromiseAndGuestbook({ onOpenFinale, onCelebrate3D }: PromiseAndG
   };
 
   return (
-    <div data-no-sky className="mx-auto w-[92vw] max-w-[520px]">
-      <section className="paper-card relative overflow-hidden rounded-[24px] p-6 text-center text-ink sm:p-9">
+    <div data-no-sky className="mx-auto flex w-[92vw] max-w-[520px] flex-col items-center gap-3">
+      <StepBadge step={3} />
+
+      <section className="paper-card relative w-full overflow-hidden rounded-[24px] p-6 text-center text-ink sm:p-9">
         <PaperGrain opacity={0.045} />
         <div className="relative z-10 mx-auto max-w-xl">
           <p className="font-script text-2xl font-bold text-[#a32158]">01 · 01 · 2027</p>
@@ -100,10 +103,34 @@ export function PromiseAndGuestbook({ onOpenFinale, onCelebrate3D }: PromiseAndG
                 Chốt kèo rồi nha! Đọc xong nhớ nhắn cho tui cảm nhận & chúc năm mới tui đó =)))
               </p>
 
-              <ShimmerButton onClick={onOpenFinale} className="mt-1 whitespace-nowrap px-7 py-3.5 text-sm sm:text-base">
-                <Sparkles className="h-4 w-4 text-champagne" strokeWidth={1.8} />
-                <span>Mở bất ngờ ánh sáng ✨</span>
-              </ShimmerButton>
+              {/* Nút phát sáng rực rỡ có mũi tên nhịp nhẹ dẫn thẳng sang Bước cuối 4/4 */}
+              <motion.div
+                animate={{
+                  boxShadow: [
+                    '0 0 18px 2px rgba(236, 72, 153, 0.35), 0 0 36px 4px rgba(255, 216, 138, 0.25)',
+                    '0 0 28px 6px rgba(236, 72, 153, 0.58), 0 0 48px 10px rgba(255, 216, 138, 0.42)',
+                    '0 0 18px 2px rgba(236, 72, 153, 0.35), 0 0 36px 4px rgba(255, 216, 138, 0.25)',
+                  ],
+                }}
+                transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                className="mt-1 rounded-full"
+              >
+                <ShimmerButton
+                  onClick={onOpenFinale}
+                  className="whitespace-nowrap px-6 py-3.5 text-xs sm:px-7 sm:text-base"
+                >
+                  <Sparkles className="h-4 w-4 text-champagne" strokeWidth={1.8} />
+                  <span>Bước cuối (4/4): Mở bất ngờ ánh sáng ✨</span>
+                  <motion.span
+                    aria-hidden
+                    animate={{ x: [0, 5, 0] }}
+                    transition={{ duration: 1.15, repeat: Infinity, ease: 'easeInOut' }}
+                    className="inline-flex"
+                  >
+                    <ArrowRight className="h-4 w-4 text-champagne" strokeWidth={2.2} />
+                  </motion.span>
+                </ShimmerButton>
+              </motion.div>
             </motion.div>
           ) : (
             <div ref={boxRef} className="relative mt-7 flex min-h-[126px] w-full flex-col items-center">

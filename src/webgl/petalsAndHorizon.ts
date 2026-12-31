@@ -171,35 +171,7 @@ export function createPetalsAndHorizon(isMobile: boolean): PetalsAndHorizonSyste
   water.position.set(0, -3.35, -1.8);
   group.add(water);
 
-  // 3) Vườn hoa ánh sáng tinh tế ở 2 góc mép dưới (cân đối, không che chân dung 3D ở giữa)
-  const blossomCount = isMobile ? 24 : 36;
-  const blossomGeo = new THREE.OctahedronGeometry(0.11, 1);
-  const blossomMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ff9ec4'),
-    transparent: true,
-    opacity: 0.55,
-  });
-  const blossoms = new THREE.InstancedMesh(blossomGeo, blossomMat, blossomCount);
   const dummy = new THREE.Object3D();
-  const cTmp = new THREE.Color();
-
-  for (let i = 0; i < blossomCount; i++) {
-    const side = i % 2 === 0 ? -1 : 1;
-    const x = side * (2.6 + Math.random() * 4.2);
-    const y = -3.18 + Math.random() * 0.42;
-    const z = -0.6 - Math.random() * 3.8;
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
-    const s = 0.65 + Math.random() * 1.15;
-    dummy.scale.set(s * 1.25, s * 0.65, s * 1.25);
-    dummy.updateMatrix();
-    blossoms.setMatrixAt(i, dummy.matrix);
-    cTmp.setHex(i % 3 === 0 ? 0xffd88a : i % 3 === 1 ? 0xff8ec2 : 0xf5d0fe);
-    blossoms.setColorAt(i, cTmp);
-  }
-  blossoms.instanceMatrix.needsUpdate = true;
-  if (blossoms.instanceColor) blossoms.instanceColor.needsUpdate = true;
-  group.add(blossoms);
 
   const update = (time: number, dt: number, waterGlow: number) => {
     waterMat.uniforms.uTime.value = time;
@@ -235,8 +207,6 @@ export function createPetalsAndHorizon(isMobile: boolean): PetalsAndHorizonSyste
     petalMat.dispose();
     waterGeo.dispose();
     waterMat.dispose();
-    blossomGeo.dispose();
-    blossomMat.dispose();
   };
 
   return { group, update, dispose };

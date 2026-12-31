@@ -1,17 +1,25 @@
 import * as THREE from 'three';
 
-export type ButterflyChoreography = 'introIdle' | 'introSwirl' | 'reading' | 'finaleConverge' | 'finaleOrbit';
+export type ButterflyChoreography = 'free' | 'reading' | 'finaleConverge' | 'finaleFree';
 
 interface ButterflyAgent {
   phase: number;
-  orbitRadius: number;
-  orbitSpeed: number;
-  heightBase: number;
-  heightAmp: number;
+  // Tham số đường cong Lissajous / figure-8 tự do khắp không gian 3D
+  ampX: number;
+  ampY: number;
+  ampZ: number;
+  freqX: number;
+  freqY: number;
+  freqZ: number;
+  phaseX: number;
+  phaseY: number;
+  phaseZ: number;
+  centerX: number;
+  centerY: number;
+  centerZ: number;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   scale: number;
-  angleOffset: number;
 }
 
 const VERTEX_SHADER = /* glsl */ `
@@ -23,29 +31,25 @@ const VERTEX_SHADER = /* glsl */ `
 
   varying vec2 vUv;
   varying float vColorMix;
-  varying float vWingSide;
+  varying float vPhase;
 
   void main() {
     vUv = uv;
     vColorMix = aColorMix;
-    vWingSide = sign(position.x);
+    vPhase = aPhase;
 
-    // Gập cánh trái / phải quanh trục Y trong Vertex Shader:
-    // wingAngle = sin(uTime * flapSpeed + instancePhase) * 1.15
+    // Gập cánh vỗ tự nhiên quanh trục Y
     float wingAngle = sin(uTime * aFlapSpeed + aPhase) * 1.15;
     float side = position.x >= 0.0 ? 1.0 : -1.0;
     float theta = wingAngle * side;
 
-    // Độ uốn nhẹ ở rìa cánh tạo cảm giác cánh bướm thật mềm mại
     float flex = abs(position.x) * 0.22 * cos(uTime * aFlapSpeed + aPhase);
     float cs = cos(theta + flex * side);
     float sn = sin(theta + flex * side);
 
     vec3 p = position;
-    float rx = p.x * cs;
-    float rz = p.z + abs(p.x) * sn;
-    p.x = rx;
-    p.z = rz;
+    p.x = p.x * cs;
+    p.z = p.z + abs(position.x) * sn;
 
     vec4 worldPos = instanceMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * modelViewMatrix * worldPos;
@@ -53,38 +57,51 @@ const VERTEX_SHADER = /* glsl */ `
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
+  uniform float uTime;
+
   varying vec2 vUv;
   varying float vColorMix;
-  varying float vWingSide;
+  varying float vPhase;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
 
   void main() {
-    // Dải chuyển sắc cánh: hồng pastel → vàng champagne → ánh ngọc trai bắt sáng UnrealBloomPass
-    vec3 rose = vec3(1.0, 0.54, 0.78);
-    vec3 champagne = vec3(1.0, 0.85, 0.56);
-    vec3 pearl = vec3(1.0, 0.96, 0.98);
+    // Chuyển sắc cánh ánh kim lung linh:
+    // Tâm hồng cánh sen (#ff6fb1) → cánh hồng phấn (#ffc2e2) → viền lấp lánh vàng champagne (#ffe28a)
+    vec3 lotusPink = vec3(1.0, 0.435, 0.694);
+    vec3 pastelPink = vec3(1.0, 0.761, 0.886);
+    vec3 champagneRim = vec3(1.0, 0.886, 0.541);
 
-    vec3 base = mix(rose, champagne, smoothstep(0.0, 1.0, vUv.x * 0.75 + vColorMix * 0.45));
-    // Viền cánh óng ánh ngọc trai & vân mảnh
-    float rim = smoothstep(0.55, 1.0, length(vUv - vec2(0.45, 0.5)));
-    float vein = smoothstep(0.86, 1.0, abs(sin(vUv.y * 18.0 + vUv.x * 5.0)));
+    float radial = clamp(length(vUv - vec2(0.12, 0.5)) * 1.12, 0.0, 1.0);
+    vec3 base = mix(lotusPink, pastelPink, smoothstep(0.08, 0.68, radial));
+    float rim = smoothstep(0.62, 0.98, radial);
+    vec3 col = mix(base, champagneRim, rim * (0.72 + vColorMix * 0.22));
 
-    vec3 col = mix(base, pearl, rim * 0.45 + vein * 0.16);
-    // Hạ độ phát sáng xuống 0.58–0.74 để thấy rõ từng cánh pastel hồng-vàng, KHÔNG cháy đốm trắng dưới Bloom
-    col *= 0.58 + rim * 0.16;
+    // Vân cánh óng ánh + đốm sao nhẹ lấp lánh trên cánh
+    float vein = smoothstep(0.88, 1.0, abs(sin(vUv.y * 18.0 + vUv.x * 5.0)));
+    vec2 cell = floor(vUv * 12.0);
+    float starSeed = hash21(cell + floor(vPhase * 7.0));
+    float starDot = step(0.87, starSeed) * (0.5 + 0.5 * sin(uTime * 4.5 + vPhase * 9.0 + starSeed * 20.0));
+    col = mix(col, vec3(1.0, 0.97, 0.88), vein * 0.22 + starDot * 0.55);
 
-    float alpha = 0.9;
-    gl_FragColor = vec4(col, alpha);
+    // Phát hào quang dịu mắt (0.95–1.18) qua UnrealBloomPass (threshold 0.78) → lung linh KHÔNG cháy trắng
+    float shimmer = 0.95 + rim * 0.2 + starDot * 0.14;
+    col *= shimmer;
+
+    gl_FragColor = vec4(col, 0.93);
   }
 `;
 
-/** Dựng hình cánh bướm 3D 2 thùy (cánh trên rộng + cánh dưới thuôn) cân đối 2 bên trục Y */
 function createButterflyGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
 
   const addWing = (side: 1 | -1) => {
     const s = side;
-    // Cánh trên (forewing) 3 tam giác tạo dáng cong mềm
     const fw: Array<[number, number, number, number, number]> = [
       [0, 0.03, 0, 0, 0.5],
       [s * 0.22, 0.22, 0, 0.75, 0.95],
@@ -98,7 +115,6 @@ function createButterflyGeometry(): THREE.BufferGeometry {
       [s * 0.08, 0.2, 0, 0.35, 0.92],
       [s * 0.22, 0.22, 0, 0.75, 0.95],
     ];
-    // Cánh dưới (hindwing)
     const hw: Array<[number, number, number, number, number]> = [
       [0, -0.01, 0, 0, 0.45],
       [s * 0.22, -0.04, 0, 0.72, 0.38],
@@ -132,6 +148,10 @@ export interface ButterflySystem {
   dispose: () => void;
 }
 
+/**
+ * 40–50 chú bướm 3D cánh chuyển sắc hồng sen–hồng phấn–vàng champagne
+ * bay tản tự do tứ tung khắp không gian 3D theo đường cong Lissajous / figure-8 ở nhiều độ sâu Z.
+ */
 export function createButterflySystem(count: number): ButterflySystem {
   const geo = createButterflyGeometry();
   const phases = new Float32Array(count);
@@ -142,21 +162,39 @@ export function createButterflySystem(count: number): ButterflySystem {
   for (let i = 0; i < count; i++) {
     const phase = Math.random() * Math.PI * 2;
     phases[i] = phase;
-    speeds[i] = 7.5 + Math.random() * 4.5;
+    speeds[i] = 7.4 + Math.random() * 4.4;
     colorMixes[i] = Math.random();
 
-    const angle = (i / count) * Math.PI * 2;
-    const radius = 3.2 + Math.random() * 4.0;
+    // Đường cong Lissajous / figure-8 biên độ rộng khắp chiều ngang, dọc & chiều sâu Z
+    const ampX = 2.6 + Math.random() * 4.2;
+    const ampY = 1.4 + Math.random() * 2.1;
+    const ampZ = 1.4 + Math.random() * 2.3;
+    const baseFreq = 0.22 + Math.random() * 0.24;
+    const cx = (Math.random() - 0.5) * 3.8;
+    const cy = (Math.random() - 0.42) * 2.2;
+    const cz = -1.2 + (Math.random() - 0.5) * 3.4;
+
+    const px = Math.random() * Math.PI * 2;
+    const py = Math.random() * Math.PI * 2;
+    const pz = Math.random() * Math.PI * 2;
+
     agents.push({
       phase,
-      orbitRadius: radius,
-      orbitSpeed: (0.28 + Math.random() * 0.34) * (i % 2 === 0 ? 1 : -1),
-      heightBase: (Math.random() - 0.5) * 3.8,
-      heightAmp: 0.45 + Math.random() * 0.75,
-      pos: new THREE.Vector3(Math.cos(angle) * radius, (Math.random() - 0.5) * 3.5, (Math.random() - 0.5) * 4.0 - 1.0),
+      ampX,
+      ampY,
+      ampZ,
+      freqX: baseFreq,
+      freqY: baseFreq * (1.35 + Math.random() * 0.75), // tỷ số phi tuần hoàn tạo đường số 8 bay tự do
+      freqZ: baseFreq * (0.7 + Math.random() * 0.6),
+      phaseX: px,
+      phaseY: py,
+      phaseZ: pz,
+      centerX: cx,
+      centerY: cy,
+      centerZ: cz,
+      pos: new THREE.Vector3(cx + Math.sin(px) * ampX, cy + Math.sin(py) * ampY, cz + Math.cos(pz) * ampZ),
       vel: new THREE.Vector3(),
-      scale: (0.55 + Math.random() * 0.62) * 0.82, // nhỏ tinh tế hơn ~18%
-      angleOffset: angle,
+      scale: 0.44 + Math.random() * 0.44,
     });
   }
 
@@ -180,7 +218,7 @@ export function createButterflySystem(count: number): ButterflySystem {
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
 
-  let mode: ButterflyChoreography = 'introIdle';
+  let mode: ButterflyChoreography = 'free';
   let modeElapsed = 0;
 
   const target = new THREE.Vector3();
@@ -196,55 +234,38 @@ export function createButterflySystem(count: number): ButterflySystem {
   const update = (time: number, dt: number) => {
     mat.uniforms.uTime.value = time;
     modeElapsed += dt;
-    const smooth = 1 - Math.exp(-dt * (mode === 'introSwirl' || mode === 'finaleConverge' ? 3.2 : 1.7));
+    const smooth = 1 - Math.exp(-dt * (mode === 'finaleConverge' ? 3.2 : 1.9));
 
     for (let i = 0; i < count; i++) {
       const a = agents[i];
-      const theta = a.angleOffset + time * a.orbitSpeed;
 
-      if (mode === 'introIdle') {
-        // Bay thoáng quanh rìa màn hình, tránh chắn ngang chữ 2027
-        const r = Math.max(3.6, a.orbitRadius * 1.18);
+      if (mode === 'finaleConverge') {
+        // 1.8s đầu ở Finale: đàn bướm tụ nhẹ xoáy vào trung tâm rồi lập tức tản bay tự do
+        const shrink = Math.max(1.2, 4.8 - modeElapsed * 1.9);
+        const ang = a.phase + time * 1.9;
         target.set(
-          Math.cos(theta) * r * 1.15,
-          a.heightBase + Math.sin(time * 0.9 + a.phase) * a.heightAmp,
-          Math.sin(theta) * r * 0.45 - 1.6,
-        );
-      } else if (mode === 'introSwirl') {
-        // Bay thành dải xoáy tụ về vòng quanh chữ 2027 (giữ tâm thoáng)
-        const spiral = Math.max(1.85, 5.2 - modeElapsed * 1.35);
-        const fastTheta = a.angleOffset + time * 1.55;
-        target.set(
-          Math.cos(fastTheta) * spiral * (0.95 + (i % 5) * 0.12),
-          Math.sin(fastTheta * 1.35 + a.phase) * (spiral * 0.42) + 0.3,
-          Math.sin(fastTheta) * spiral * 0.4 - 0.4,
-        );
-      } else if (mode === 'reading') {
-        // Bay dịu ở rìa xa không làm rối mắt khi đọc thư
-        const r = 4.9 + (a.orbitRadius - 3.2) * 0.65;
-        target.set(
-          Math.cos(theta * 0.55) * r,
-          a.heightBase * 1.05 + Math.sin(time * 0.7 + a.phase) * 0.6,
-          Math.sin(theta * 0.55) * 2.2 - 2.4,
-        );
-      } else if (mode === 'finaleConverge') {
-        // Giai đoạn 1 (1.8s đầu): bướm xoáy tụ đẹp mắt về trung tâm
-        const shrink = Math.max(1.05, 4.6 - modeElapsed * 1.85);
-        const vortexAngle = a.angleOffset + time * 2.05;
-        target.set(
-          Math.cos(vortexAngle) * shrink,
-          Math.sin(vortexAngle) * shrink * 0.85 + 0.28,
-          Math.sin(vortexAngle * 2.0 + a.phase) * 1.2 + 0.15,
+          Math.cos(ang) * shrink * 1.1,
+          Math.sin(ang * 1.3 + a.phaseY) * shrink * 0.72 + 0.3,
+          Math.sin(ang) * shrink * 0.55 - 0.2,
         );
       } else {
-        // Giai đoạn 2: tản ra bay lượn quanh rìa ngoài bức ảnh (không bao giờ che mặt Phương)
-        const ringR = 3.25 + (i % 7) * 0.32;
-        const slowAngle = a.angleOffset + time * (a.orbitSpeed * 0.7);
-        target.set(
-          Math.cos(slowAngle) * ringR * 1.18,
-          Math.sin(slowAngle) * ringR * 0.86 + 0.28 + Math.sin(time * 1.1 + a.phase) * 0.22,
-          Math.sin(slowAngle * 1.3 + a.phase) * 1.2 - 0.35,
-        );
+        // Bay tản tự do tứ tung khắp không gian 3D bằng đường cong Lissajous / figure-8
+        let tx = a.centerX + Math.sin(time * a.freqX + a.phaseX) * a.ampX;
+        let ty = a.centerY + Math.sin(time * a.freqY + a.phaseY) * a.ampY;
+        let tz = a.centerZ + Math.cos(time * a.freqZ + a.phaseZ) * a.ampZ;
+
+        // Tách nhẹ khỏi chính giữa thân trái tim (reading) & mặt Phương (finaleFree) mà vẫn bay tự do
+        if (mode === 'reading' || mode === 'finaleFree') {
+          const minR = mode === 'finaleFree' ? 2.85 : 2.95;
+          const distXY = Math.hypot(tx, ty - 0.25);
+          if (distXY < minR && tz > -1.35) {
+            const push = minR / Math.max(0.25, distXY);
+            tx *= push;
+            ty = 0.25 + (ty - 0.25) * push;
+            tz -= 0.45;
+          }
+        }
+        target.set(tx, ty, tz);
       }
 
       const prevX = a.pos.x;
@@ -257,10 +278,9 @@ export function createButterflySystem(count: number): ButterflySystem {
       if (a.vel.lengthSq() > 1e-6) {
         lookPos.copy(a.pos).add(a.vel);
         dummy.lookAt(lookPos);
-        dummy.rotateX(Math.PI * 0.45);
+        dummy.rotateX(Math.PI * 0.44);
       }
-      const pulseScale = a.scale * (mode === 'reading' ? 0.78 : 1.0);
-      dummy.scale.setScalar(pulseScale);
+      dummy.scale.setScalar(a.scale * (mode === 'reading' ? 0.85 : 1.0));
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }

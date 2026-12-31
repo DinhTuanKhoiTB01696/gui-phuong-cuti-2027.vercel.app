@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-type BurstKind = 'chrysanthemum' | 'willow' | 'ring' | 'heart';
+type BurstKind = 'chrysanthemum' | 'willow' | 'doubleRing' | 'heart';
 
 interface Spark {
   active: boolean;
@@ -33,12 +33,14 @@ interface Rocket {
   color: [number, number, number];
 }
 
-// Bảng màu đồng bộ HDR (để UnrealBloomPass tạo vầng sáng chói lấp lánh như pháo hoa thật)
-const FIREWORK_COLORS: [number, number, number][] = [
-  [1.0, 0.49, 0.71], // #ff7eb6 hồng đào
-  [1.0, 0.85, 0.54], // #ffd88a vàng champagne
-  [1.0, 0.96, 0.97], // #fff5f8 trắng kim cương
-  [0.85, 0.71, 1.0], // #d8b4fe tím oải hương
+// Bảng màu pháo bông lễ hội sang trọng đa sắc (vàng champagne, hồng cánh sen, tím oải hương, xanh ngọc băng, san hô, kim cương)
+const FESTIVE_COLORS: [number, number, number][] = [
+  [1.0, 0.82, 0.4],   // #ffd166 vàng champagne
+  [1.0, 0.3, 0.58],   // #ff4d94 hồng cánh sen
+  [0.75, 0.52, 0.99], // #c084fc tím oải hương
+  [0.49, 0.83, 0.99], // #7dd3fc xanh ngọc băng
+  [1.0, 0.49, 0.37],  // #ff7e5f san hô rực
+  [1.0, 1.0, 1.0],    // #ffffff trắng kim cương
 ];
 
 const VERTEX_SHADER = /* glsl */ `
@@ -58,11 +60,12 @@ const VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * mvPos;
 
     float flicker = aStrobe > 0.5
-      ? (0.45 + 0.55 * step(0.35, fract(uTime * 14.0 + position.x * 7.1 + position.y * 5.3)))
+      ? (0.35 + 0.65 * step(0.32, fract(uTime * 15.0 + position.x * 7.1 + position.y * 5.3)))
       : 1.0;
 
-    gl_PointSize = clamp(aSize * uPixelRatio * (11.0 / max(1.8, -mvPos.z)), 0.0, 32.0);
-    vColor = aColor * 1.48; // HDR intensity cho UnrealBloomPass
+    gl_PointSize = clamp(aSize * uPixelRatio * (13.0 / max(1.8, -mvPos.z)), 0.0, 42.0);
+    // HDR 1.65–1.95 để bắt sáng lộng lẫy rực rỡ qua UnrealBloomPass
+    vColor = aColor * (1.65 + aStrobe * 0.3);
     vAlpha = aAlpha * flicker;
   }
 `;
@@ -77,10 +80,9 @@ const FRAGMENT_SHADER = /* glsl */ `
     float d = length(uv);
     if (d > 1.0) discard;
 
-    // Tia sáng sắc tâm trắng + vầng lửa mềm mượt
-    float core = exp(-d * d * 7.0);
-    float glow = pow(1.0 - d, 2.2);
-    vec3 col = mix(vColor, vec3(1.55, 1.5, 1.52), core * 0.65);
+    float core = exp(-d * d * 6.5);
+    float glow = pow(1.0 - d, 1.95);
+    vec3 col = mix(vColor, vec3(1.85, 1.8, 1.82), core * 0.62);
 
     gl_FragColor = vec4(col, glow * vAlpha);
   }
@@ -96,12 +98,13 @@ export interface Fireworks3DSystem {
   setDensity: (d: FireworkDensity) => void;
   burstAt: (x: number, y: number, z: number, kind?: BurstKind) => void;
   launchSalvo: (count?: number) => void;
+  launchHeartSalvo: (count?: number) => void;
   update: (time: number, dt: number) => void;
   dispose: () => void;
 }
 
 export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
-  const maxSparks = isMobile ? 2200 : 4200;
+  const maxSparks = isMobile ? 3600 : 6600;
 
   const positions = new Float32Array(maxSparks * 3);
   const colors = new Float32Array(maxSparks * 3);
@@ -131,7 +134,7 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
   let cursor = 0;
   const rockets: Rocket[] = [];
   let density: FireworkDensity = 'calm';
-  let nextAutoIn = 0.8;
+  let nextAutoIn = 0.7;
 
   const spawnSpark = (
     x: number,
@@ -172,26 +175,26 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
       forcedKind ??
       (() => {
         const r = Math.random();
-        if (r < 0.42) return 'chrysanthemum';
-        if (r < 0.68) return 'willow';
-        if (r < 0.85) return 'ring';
+        if (r < 0.36) return 'chrysanthemum';
+        if (r < 0.64) return 'willow';
+        if (r < 0.84) return 'doubleRing';
         return 'heart';
       })();
 
-    const primary = pick(FIREWORK_COLORS);
-    const secondary = pick(FIREWORK_COLORS);
+    const primary = pick(FESTIVE_COLORS);
+    const secondary = pick(FESTIVE_COLORS);
 
-    // Chớp sáng tâm vụ nổ
-    spawnSpark(x, y, z, 0, 0, 0, [1.0, 0.96, 0.92], 0.16, 13.0, 0.9, 0, 0);
+    // Chớp sáng tâm vụ nổ lộng lẫy
+    spawnSpark(x, y, z, 0, 0, 0, [1.0, 0.98, 0.94], 0.18, 16.0, 0.88, 0, 0);
 
     if (kind === 'heart') {
-      const n = isMobile ? 76 : 120;
-      const heartColor: [number, number, number] = Math.random() < 0.65 ? [1.0, 0.49, 0.71] : [1.0, 0.85, 0.54];
+      const n = isMobile ? 120 : 170;
+      const heartCol: [number, number, number] = Math.random() < 0.65 ? [1.0, 0.3, 0.58] : [1.0, 0.82, 0.4];
       for (let i = 0; i < n; i++) {
         const t = (i / n) * Math.PI * 2;
         const hx = 16 * Math.pow(Math.sin(t), 3);
         const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-        const s = 0.23;
+        const s = 0.25 + (i % 2) * 0.03;
         spawnSpark(
           x,
           y,
@@ -199,59 +202,63 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
           hx * s,
           hy * s,
           rand(-0.55, 0.55),
-          i % 6 === 0 ? [1.0, 0.96, 0.97] : heartColor,
-          rand(1.3, 1.9),
-          rand(2.6, 3.8),
-          0.955,
-          0.65,
-          Math.random() < 0.35 ? 1 : 0,
+          i % 5 === 0 ? [1.0, 1.0, 1.0] : heartCol,
+          rand(1.45, 2.15),
+          rand(3.0, 4.4),
+          0.956,
+          0.62,
+          Math.random() < 0.42 ? 1 : 0,
         );
       }
       return;
     }
 
-    if (kind === 'ring') {
-      const n = isMobile ? 64 : 96;
-      const tiltX = rand(-0.6, 0.6);
-      const tiltY = rand(-0.6, 0.6);
+    if (kind === 'doubleRing') {
+      // Hai vòng sáng đồng tâm 3D đa sắc lộng lẫy
+      const outerN = isMobile ? 76 : 110;
+      const innerN = isMobile ? 48 : 72;
+      const tiltX = rand(-0.65, 0.65);
+      const tiltY = rand(-0.65, 0.65);
       const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tiltX, tiltY, 0));
       const v = new THREE.Vector3();
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        v.set(Math.cos(a) * 3.4, Math.sin(a) * 3.4, 0).applyQuaternion(q);
-        spawnSpark(
-          x,
-          y,
-          z,
-          v.x,
-          v.y,
-          v.z,
-          i % 3 === 0 ? secondary : primary,
-          rand(1.2, 1.75),
-          rand(2.5, 3.6),
-          0.955,
-          0.85,
-          Math.random() < 0.3 ? 1 : 0,
-        );
+
+      for (let i = 0; i < outerN; i++) {
+        const a = (i / outerN) * Math.PI * 2;
+        v.set(Math.cos(a) * 4.2, Math.sin(a) * 4.2, 0).applyQuaternion(q);
+        spawnSpark(x, y, z, v.x, v.y, v.z, primary, rand(1.35, 1.95), rand(3.0, 4.3), 0.956, 0.85, Math.random() < 0.4 ? 1 : 0);
+      }
+      for (let i = 0; i < innerN; i++) {
+        const a = (i / innerN) * Math.PI * 2;
+        v.set(Math.cos(a) * 2.35, Math.sin(a) * 2.35, 0).applyQuaternion(q);
+        spawnSpark(x, y, z, v.x, v.y, v.z, secondary, rand(1.2, 1.75), rand(2.6, 3.8), 0.955, 0.78, Math.random() < 0.35 ? 1 : 0);
       }
       return;
     }
 
     const isWillow = kind === 'willow';
-    const n = isMobile ? (isWillow ? 84 : 100) : isWillow ? 140 : 170;
-    const willowGold: [number, number, number] = [1.0, 0.85, 0.54];
+    const n = isMobile ? (isWillow ? 120 : 140) : isWillow ? 185 : 220;
+    const willowGold: [number, number, number] = [1.0, 0.82, 0.4];
 
     for (let i = 0; i < n; i++) {
-      // Phân bố cầu 3D đồng đều (Fibonacci sphere + nhiễu tự nhiên)
-      const phi = Math.acos(1 - (2 * (i + 0.5)) / n) + rand(-0.12, 0.12);
-      const theta = Math.PI * (1 + Math.sqrt(5)) * i + rand(-0.2, 0.2);
-      const speed = isWillow ? rand(1.6, 4.1) : rand(1.8, 4.6);
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / n) + rand(-0.1, 0.1);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i + rand(-0.18, 0.18);
+      const isInnerCore = !isWillow && i % 5 === 0;
+      const speed = isWillow ? rand(1.8, 4.6) : isInnerCore ? rand(1.1, 2.2) : rand(2.4, 5.2);
 
       const vx = Math.sin(phi) * Math.cos(theta) * speed;
       const vy = Math.cos(phi) * speed;
       const vz = Math.sin(phi) * Math.sin(theta) * speed;
 
-      const c = isWillow ? (Math.random() < 0.2 ? [1.0, 0.96, 0.97] : willowGold) : Math.random() < 0.28 ? secondary : primary;
+      const c = isWillow
+        ? Math.random() < 0.18
+          ? [1.0, 1.0, 1.0]
+          : willowGold
+        : isInnerCore
+          ? secondary
+          : Math.random() < 0.16
+            ? [1.0, 1.0, 1.0]
+            : primary;
+
       spawnSpark(
         x,
         y,
@@ -260,41 +267,58 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
         vy,
         vz,
         c as [number, number, number],
-        isWillow ? rand(1.8, 2.6) : rand(1.2, 1.9),
-        isWillow ? rand(2.3, 3.5) : rand(2.2, 3.6),
-        isWillow ? 0.968 : 0.956,
-        isWillow ? 1.85 : 1.15,
-        Math.random() < 0.32 ? 1 : 0,
+        isWillow ? rand(2.0, 2.85) : rand(1.35, 2.15),
+        isWillow ? rand(2.8, 4.2) : rand(2.6, 4.3),
+        isWillow ? 0.968 : 0.957,
+        isWillow ? 1.9 : 1.15,
+        Math.random() < 0.4 ? 1 : 0,
       );
     }
   };
 
-  const launchRocket = (avoidCenter = false) => {
-    let x = rand(-4.8, 4.8);
-    if (avoidCenter && Math.abs(x) < 2.2) {
-      x = x < 0 ? rand(-5.2, -2.5) : rand(2.5, 5.2);
+  /** Ở màn Finale, tập trung bắn ở trời TRÁI, PHẢI và PHÍA TRÊN khung ảnh Phương (tránh chắn đè mặt & hoa) */
+  const launchRocket = (framePortrait = false, forcedKind?: BurstKind) => {
+    let x = rand(-5.2, 5.2);
+    let targetY = rand(1.1, 3.5);
+    if (framePortrait) {
+      const zone = Math.random();
+      if (zone < 0.38) {
+        x = rand(-5.8, -2.95); // trái ảnh
+        targetY = rand(0.9, 3.5);
+      } else if (zone < 0.76) {
+        x = rand(2.95, 5.8); // phải ảnh
+        targetY = rand(0.9, 3.5);
+      } else {
+        x = rand(-2.6, 2.6); // phía trên cao hẳn khỏi đầu
+        targetY = rand(2.85, 4.05);
+      }
     }
-    const targetY = rand(1.0, 3.3);
-    const z = rand(-4.5, -1.5);
+    const z = rand(-4.4, -1.6);
     const startY = -3.8;
     const g = 2.4;
     const vy = Math.sqrt(2 * g * (targetY - startY));
     rockets.push({
-      x: x + rand(-0.4, 0.4),
+      x: x + rand(-0.35, 0.35),
       y: startY,
       z,
-      vx: rand(-0.25, 0.25),
+      vx: rand(-0.22, 0.22),
       vy,
-      vz: rand(-0.12, 0.12),
+      vz: rand(-0.1, 0.1),
       targetY,
-      kind: pick(['chrysanthemum', 'willow', 'ring', 'heart'] as const),
-      color: pick(FIREWORK_COLORS),
+      kind: forcedKind ?? pick(['chrysanthemum', 'willow', 'doubleRing', 'heart'] as const),
+      color: pick(FESTIVE_COLORS),
     });
   };
 
   const launchSalvo = (count = 5) => {
     for (let i = 0; i < count; i++) {
-      window.setTimeout(() => launchRocket(density === 'finale'), i * 240);
+      window.setTimeout(() => launchRocket(density === 'finale'), i * 220);
+    }
+  };
+
+  const launchHeartSalvo = (count = 5) => {
+    for (let i = 0; i < count; i++) {
+      window.setTimeout(() => launchRocket(false, 'heart'), i * 240);
     }
   };
 
@@ -316,7 +340,7 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
   geo.setAttribute('aSize', sizeAttr);
   geo.setAttribute('aAlpha', alphaAttr);
   geo.setAttribute('aStrobe', strobeAttr);
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 16);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 18);
 
   const mat = new THREE.ShaderMaterial({
     vertexShader: VERTEX_SHADER,
@@ -336,25 +360,24 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
 
   const setDensity = (d: FireworkDensity) => {
     density = d;
-    if (d === 'finale') nextAutoIn = Math.min(nextAutoIn, 0.35);
+    if (d === 'finale') nextAutoIn = Math.min(nextAutoIn, 0.3);
   };
 
   const update = (time: number, dt: number) => {
     mat.uniforms.uTime.value = time;
 
-    // Lịch bắn pháo tự động theo từng màn
     nextAutoIn -= dt;
     if (nextAutoIn <= 0) {
       launchRocket(density === 'finale');
       nextAutoIn =
         density === 'finale'
-          ? rand(0.65, 1.25)
+          ? rand(0.8, 1.2) // liên hoàn nhịp nhàng quanh ảnh Phương
           : density === 'reading'
-            ? rand(2.2, 3.6)
-            : rand(1.3, 2.3);
+            ? rand(2.1, 3.3)
+            : rand(1.2, 2.1);
     }
 
-    // Cập nhật tên lửa + đuôi tia lửa 3D
+    // Tên lửa vút lên với đuôi tia lửa rực rỡ
     for (let i = rockets.length - 1; i >= 0; i--) {
       const r = rockets[i];
       r.vy -= 2.4 * dt;
@@ -362,19 +385,19 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
       r.y += r.vy * dt;
       r.z += r.vz * dt;
 
-      if (Math.random() < 0.78) {
+      if (Math.random() < 0.88) {
         spawnSpark(
           r.x,
           r.y,
           r.z,
-          rand(-0.22, 0.22),
-          rand(-0.6, -0.15),
-          rand(-0.22, 0.22),
-          [1.0, 0.88, 0.62],
-          rand(0.24, 0.42),
-          rand(1.4, 2.2),
+          rand(-0.26, 0.26),
+          rand(-0.65, -0.15),
+          rand(-0.26, 0.26),
+          [1.0, 0.85, 0.48],
+          rand(0.28, 0.48),
+          rand(1.8, 2.8),
           0.92,
-          0.7,
+          0.72,
           0,
         );
       }
@@ -385,7 +408,6 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
       }
     }
 
-    // Cập nhật toàn bộ hạt pháo bông 3D
     const frameFactor = dt * 60;
     for (let i = 0; i < maxSparks; i++) {
       const sp = pool[i];
@@ -422,9 +444,9 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
       colors[i3 + 1] = sp.g;
       colors[i3 + 2] = sp.b;
 
-      alphas[i] = Math.pow(1.0 - t, 1.45);
-      sizes[i] = sp.size * (1.0 - t * 0.45);
-      strobes[i] = t > 0.55 ? sp.strobe : 0;
+      alphas[i] = Math.pow(1.0 - t, 1.35);
+      sizes[i] = sp.size * (1.0 - t * 0.42);
+      strobes[i] = t > 0.52 ? sp.strobe : 0;
     }
 
     posAttr.needsUpdate = true;
@@ -439,5 +461,5 @@ export function createFireworks3DSystem(isMobile: boolean): Fireworks3DSystem {
     mat.dispose();
   };
 
-  return { points, setDensity, burstAt, launchSalvo, update, dispose };
+  return { points, setDensity, burstAt, launchSalvo, launchHeartSalvo, update, dispose };
 }

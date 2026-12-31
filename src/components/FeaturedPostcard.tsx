@@ -1,82 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { AnimatePresence, motion, useMotionValue, useSpring } from 'framer-motion';
-import { Maximize2, Pause, Play, RotateCw, X } from 'lucide-react';
+import { ArrowRight, Maximize2, Pause, Play, RotateCw, X } from 'lucide-react';
 import { audioEngine, useAudioState } from '../audio/audioEngine';
+import { StepBadge } from './StepBadge';
 import { PaperGrain } from './ui/PaperGrain';
-
-/* ───────────── Họa tiết bươm bướm nét mảnh màu nước (hồng phấn & xanh pastel + sao nhỏ) ───────────── */
-function WatercolorButterfly({
-  className,
-  flip = false,
-  idSuffix,
-}: {
-  className?: string;
-  flip?: boolean;
-  idSuffix: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 92 78"
-      aria-hidden
-      className={`pointer-events-none select-none ${className ?? ''}`}
-      style={{ transform: flip ? 'scaleX(-1)' : undefined }}
-    >
-      <defs>
-        <linearGradient id={`bf-pink-${idSuffix}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#f9b4cc" stopOpacity="0.68" />
-          <stop offset="55%" stopColor="#f6cddc" stopOpacity="0.52" />
-          <stop offset="100%" stopColor="#b8d8ee" stopOpacity="0.58" />
-        </linearGradient>
-        <linearGradient id={`bf-blue-${idSuffix}`} x1="0" y1="1" x2="1" y2="0">
-          <stop offset="0%" stopColor="#c4dff2" stopOpacity="0.62" />
-          <stop offset="100%" stopColor="#f8bfd3" stopOpacity="0.54" />
-        </linearGradient>
-      </defs>
-      {/* Chấm sao mảnh xung quanh */}
-      <path d="M13 15 L14.6 18.4 L18 20 L14.6 21.6 L13 25 L11.4 21.6 L8 20 L11.4 18.4 Z" fill="#d996ad" opacity="0.65" />
-      <circle cx="80" cy="14" r="1.6" fill="#9fc2dc" opacity="0.7" />
-      <circle cx="75" cy="64" r="1.4" fill="#d996ad" opacity="0.6" />
-      <circle cx="19" cy="60" r="1.2" fill="#9fc2dc" opacity="0.65" />
-
-      {/* Cánh trái trên & dưới */}
-      <path
-        d="M46 37 C36 16, 16 12, 17 28 C18 37, 30 41, 46 40 Z"
-        fill={`url(#bf-pink-${idSuffix})`}
-        stroke="#8d5567"
-        strokeWidth="1.05"
-        strokeLinecap="round"
-      />
-      <path
-        d="M45 41 C34 44, 22 52, 27 62 C32 69, 43 60, 46 45 Z"
-        fill={`url(#bf-blue-${idSuffix})`}
-        stroke="#8d5567"
-        strokeWidth="1"
-        strokeLinecap="round"
-      />
-      {/* Cánh phải trên & dưới */}
-      <path
-        d="M46 37 C56 16, 76 12, 75 28 C74 37, 62 41, 46 40 Z"
-        fill={`url(#bf-pink-${idSuffix})`}
-        stroke="#8d5567"
-        strokeWidth="1.05"
-        strokeLinecap="round"
-      />
-      <path
-        d="M47 41 C58 44, 70 52, 65 62 C60 69, 49 60, 46 45 Z"
-        fill={`url(#bf-blue-${idSuffix})`}
-        stroke="#8d5567"
-        strokeWidth="1"
-        strokeLinecap="round"
-      />
-      {/* Đường gân cánh & râu mảnh */}
-      <path d="M46 37 C36 27, 26 24, 22 27" fill="none" stroke="#8d5567" strokeWidth="0.65" opacity="0.55" />
-      <path d="M46 37 C56 27, 66 24, 70 27" fill="none" stroke="#8d5567" strokeWidth="0.65" opacity="0.55" />
-      <ellipse cx="46" cy="43" rx="1.7" ry="9" fill="#6f4352" opacity="0.82" />
-      <path d="M45 34 C42 25, 37 21, 34 21" fill="none" stroke="#6f4352" strokeWidth="0.95" strokeLinecap="round" />
-      <path d="M47 34 C50 25, 55 21, 58 21" fill="none" stroke="#6f4352" strokeWidth="0.95" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { ShimmerButton } from './ui/ShimmerButton';
 
 /* ───────────── WordArt 2 lớp cho mặt sau Thiệp Sến Hoa Hồng ───────────── */
 function WordArtText({
@@ -127,9 +55,9 @@ function WordArtText({
 }
 
 const LETTER_PARAGRAPHS = [
-  'Noel vừa rồi là lần đầu tiên trong đời tui chở một người con gái đi lễ, đi thử ẩm thực nhà thờ và đón Giáng Sinh cùng nhau đó. Lúc đưa bà về, cả xóm quanh nhà thờ ai cũng siêu bất ngờ khi thấy tui "về đích" trước cả ông bạn tui luôn =)))). Mấy đứa nhỏ cứ hỏi đi hỏi lại rồi khen bà xinh quá trời — nghe mà lòng tui tự hào ghê á 🫶.',
-  'Tính ra tui với bà mới quen nhau đúng 1 tháng thôi mà ngoảnh đi ngoảnh lại đã hết năm. 2026 của tui coi như chạy đủ 100% KPI gòi hehehe. Từ mấy lần vu vơ nhắn tin đá note nhau mà gặp được bà, tự nhiên tui vui hơn hẳn, tự tin hơn, chịu khó từ bỏ những thói quen xấu và học được cách quan tâm, chăm sóc người mình thương đàng hoàng hơn 💗.',
-  'Bước sang 2027, tui chỉ mong bà luôn nhẹ đầu, ăn ngon ngủ kỹ, tự tin mua mọi món màu hồng bà thích — và có một ước mơ nhỏ xíu: tụi mình sẽ cùng nhau đi chơi một nơi thật xa, nơi chỉ có hai đứa thôi, tạm gác hết mệt mỏi để tận hưởng bình yên bên nhau nha 🩷✈️.',
+  'Noel vừa rồi là lần đầu tiên trong đời tui chở một người con gái đi lễ, đi thử ẩm thực nhà thờ và đón Giáng Sinh cùng nhau đó ✨. Lúc đưa bà về, cả xóm quanh nhà thờ ai cũng siêu bất ngờ khi thấy tui "về đích" trước cả ông bạn tui luôn =)))) 😂. Mấy đứa nhỏ cứ hỏi đi hỏi lại rồi khen bà xinh quá trời — nghe mà lòng tui tự hào ghê á 🥹🫶.',
+  'Tính ra tui với bà mới quen nhau đúng 1 tháng thôi mà ngoảnh đi ngoảnh lại đã hết năm. 2026 của tui coi như chạy đủ 100% KPI gòi hehehe 🥳. Từ mấy lần vu vơ nhắn tin đá note nhau mà gặp được bà, tự nhiên tui vui hơn hẳn, tự tin hơn, chịu khó từ bỏ những thói quen xấu và học được cách quan tâm, chăm sóc người mình thương đàng hoàng hơn 💗.',
+  'Bước sang 2027, tui chỉ mong bà luôn nhẹ đầu, ăn ngon ngủ kỹ, tự tin mua mọi món màu hồng bà thích 💐 — và có một ước mơ nhỏ xíu: tụi mình sẽ cùng nhau đi chơi một nơi thật xa, nơi chỉ có hai đứa thôi, tạm gác hết mệt mỏi để tận hưởng bình yên bên nhau nha ✨🩷✈️.',
 ];
 
 const POEM_LINES = [
@@ -151,9 +79,7 @@ function SpotifyPolaroidCluster() {
     >
       <div className="relative pt-14 pl-2">
         {/* Tấm ảnh Polaroid mini kẹp ló phía trên bên trái */}
-        <div
-          className="absolute left-3 top-0 z-10 w-[86px] -rotate-[7deg] rounded-[3px] bg-white p-1.5 pb-4 shadow-[0_12px_22px_-10px_rgba(36,8,18,0.55)] sm:w-[96px]"
-        >
+        <div className="absolute left-3 top-0 z-10 w-[86px] -rotate-[7deg] rounded-[3px] bg-white p-1.5 pb-4 shadow-[0_12px_22px_-10px_rgba(36,8,18,0.55)] sm:w-[96px]">
           <div className="relative aspect-square w-full overflow-hidden rounded-[2px] bg-gradient-to-b from-[#2b1422] via-[#3c1b2e] to-[#582940]">
             <img
               src={polaroidSrc}
@@ -193,7 +119,6 @@ function SpotifyPolaroidCluster() {
           <div className="min-w-0 flex-1">
             <p className="truncate font-ui text-[13px] font-semibold leading-tight text-paper">golden hour</p>
             <p className="mt-0.5 truncate font-ui text-[11px] text-paper/65">JVKE</p>
-            {/* Thanh tiến trình nhịp nhạc tinh tế */}
             <div className="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-white/15">
               <motion.div
                 className="h-full rounded-full bg-gradient-to-r from-[#ff9ec4] to-[#ffd88a]"
@@ -222,7 +147,7 @@ function SpotifyPolaroidCluster() {
   );
 }
 
-/* ───────────── Tờ thư viết tay răng cưa lồng phong bì hồng phấn (mặt 0°) ───────────── */
+/* ───────────── Tờ thư viết tay răng cưa lồng phong bì hồng phấn + Stickers Noel dễ thương (mặt 0°) ───────────── */
 function HeartpostLetterFace() {
   return (
     <div className="letter-shell relative mx-auto w-full select-none">
@@ -235,16 +160,18 @@ function HeartpostLetterFace() {
           <div className="relative min-w-0 flex-1 overflow-hidden bg-[#faf4e8] px-6 pb-20 pt-6 opacity-100 sm:px-9 sm:pb-24 sm:pt-7">
             <PaperGrain opacity={0.045} />
 
-            {/* Bươm bướm nét mảnh màu nước góc trên phải & góc dưới trái */}
-            <WatercolorButterfly idSuffix="tr" className="absolute right-2.5 top-2 w-16 opacity-90 sm:right-4 sm:top-3 sm:w-20" />
-            <WatercolorButterfly
-              idSuffix="bl"
-              flip
-              className="absolute bottom-14 left-2.5 w-14 opacity-85 sm:bottom-16 sm:left-4 sm:w-[4.5rem]"
+            {/* Sticker mèo ôm tim Noel cũ ló duyên ở góc trên phải (không che chữ) */}
+            <motion.img
+              src="/art/sticker-heart-cat.png"
+              alt="Sticker mèo ôm tim"
+              draggable={false}
+              className="sticker-cutout absolute right-2 top-2 z-20 w-[64px] sm:right-3 sm:top-2.5 sm:w-[76px]"
+              animate={{ rotate: [4, 10, 4], y: [0, -2, 0] }}
+              transition={{ duration: 4.4, repeat: Infinity, ease: 'easeInOut' }}
             />
 
             <div className="relative z-10">
-              <h2 className="pr-14 pb-2 font-script text-[1.7rem] font-bold leading-[1.3] text-[#751d44] sm:text-[2rem]">
+              <h2 className="pr-[72px] pb-2 font-script text-[1.65rem] font-bold leading-[1.3] text-[#751d44] sm:pr-[88px] sm:text-[2rem]">
                 Happy New Year 2027, Mỹ Phương 🩷
               </h2>
 
@@ -281,6 +208,24 @@ function HeartpostLetterFace() {
           <span className="font-script text-base font-bold text-[#9c4260]/80 sm:text-lg">01 · 01 · 2027</span>
         </div>
       </div>
+
+      {/* 2 sticker mini dễ thương bám duyên hai bên mép túi phong bì hồng (TUYỆT ĐỐI không che chữ) */}
+      <motion.img
+        src="/art/sticker-bouquet-cat.png"
+        alt="Sticker mèo ôm bó hoa"
+        draggable={false}
+        className="sticker-cutout absolute -bottom-3 left-1.5 z-30 w-[68px] sm:-bottom-4 sm:left-2.5 sm:w-[80px]"
+        animate={{ rotate: [-7, -2, -7] }}
+        transition={{ duration: 4.8, repeat: Infinity, ease: 'easeInOut' }}
+      />
+      <motion.img
+        src="/art/sticker-chihuahua.png"
+        alt="Sticker cún chihuahua vui nhộn"
+        draggable={false}
+        className="sticker-cutout absolute -bottom-2 right-1.5 z-30 w-[60px] sm:-bottom-3 sm:right-2.5 sm:w-[72px]"
+        animate={{ rotate: [5, 10, 5] }}
+        transition={{ duration: 4.2, repeat: Infinity, ease: 'easeInOut' }}
+      />
     </div>
   );
 }
@@ -344,11 +289,15 @@ function SenPostcardFace() {
   );
 }
 
-/* ───────────── Component chính: Bức thư phong cách heartpost xoay 360° tự do ───────────── */
-export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
+interface FeaturedPostcardProps {
+  onClose: () => void;
+  onNextStep: () => void;
+}
+
+/* ───────────── Bước 1/4: Bức thư phong cách heartpost xoay 360° tự do + hướng dẫn rõ ràng ───────────── */
+export function FeaturedPostcard({ onClose, onNextStep }: FeaturedPostcardProps) {
   const [expanded, setExpanded] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [showDragHint, setShowDragHint] = useState(true);
 
   // Vật lý xoay 3D tự do: rotateY 360° không giới hạn + rotateX ±28° với quán tính & tự hít 0°/180°
   const rawY = useMotionValue(0);
@@ -364,11 +313,6 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
     velX: number;
     lastTime: number;
   }>({ active: false, pointerId: -1, lastX: 0, lastY: 0, velX: 0, lastTime: 0 });
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setShowDragHint(false), 5200);
-    return () => clearTimeout(id);
-  }, []);
 
   useEffect(() => {
     if (!expanded) return;
@@ -392,7 +336,6 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
       lastTime: performance.now(),
     };
     setDragging(true);
-    setShowDragHint(false);
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -406,7 +349,7 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
     d.lastX = e.clientX;
     d.lastY = e.clientY;
     d.lastTime = now;
-    d.velX = (dx / dt) * 16; // px per frame (~60fps)
+    d.velX = (dx / dt) * 16;
 
     rawY.set(rawY.get() + dx * 0.56);
     const nextX = Math.max(-28, Math.min(28, rawX.get() - dy * 0.34));
@@ -422,7 +365,6 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
 
-    // Quán tính nhẹ rồi tự hít mượt về bội số gần nhất của 180° (0° Thư tay / 180° Thiệp sến)
     const projectedY = rawY.get() + d.velX * 7.5;
     const snappedY = Math.round(projectedY / 180) * 180;
     rawY.set(snappedY);
@@ -430,7 +372,6 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
   };
 
   const flipQuick = () => {
-    setShowDragHint(false);
     const currentSnap = Math.round(rawY.get() / 180) * 180;
     rawY.set(currentSnap + 180);
     rawX.set(0);
@@ -443,11 +384,11 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
         <PaperGrain opacity={0.055} />
       </div>
 
-      {/* Góc trên phải: Thanh pill dọc trắng mờ với 3 nút icon gọn gàng */}
+      {/* Góc trên phải: Thanh pill dọc tối mờ độ tương phản cao với 3 nút icon gọn gàng */}
       <aside
         data-no-sky
         aria-label="Tùy chọn xem thư"
-        className="vertical-hud-pill fixed right-3 top-4 z-40 flex flex-col items-center gap-1 rounded-full p-1.5 text-paper sm:right-5 sm:top-5"
+        className="fixed right-3 top-4 z-40 flex flex-col items-center gap-1 rounded-full border border-white/20 bg-black/45 p-1.5 text-paper shadow-[0_14px_30px_-14px_rgba(0,0,0,0.65)] backdrop-blur-md sm:right-5 sm:top-5"
       >
         <button
           type="button"
@@ -480,20 +421,15 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
 
       {/* Khối Thư Viết Tay Lồng Phong Bì Xoay 360° Tự Do — rộng thoáng max-w-[520px], z-30 đục 100% */}
       <div className="relative z-30 flex w-[92vw] max-w-[520px] flex-col items-center">
-        <div className="mb-2 min-h-[1.35rem] text-center">
-          <AnimatePresence>
-            {showDragHint && (
-              <motion.p
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 0.85, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.45 }}
-                className="font-ui text-xs text-paper/85"
-              >
-                Kéo xoay 360° để lật xem mặt Thiệp Sến 🌹
-              </motion.p>
-            )}
-          </AnimatePresence>
+        {/* Bước 1/4 + Gợi ý kéo lật mặt sau cực dễ đọc */}
+        <div className="mb-3 flex flex-col items-center gap-2 text-center">
+          <StepBadge step={1} />
+          <p
+            data-no-sky
+            className="rounded-full border border-white/15 bg-black/45 px-3.5 py-1.5 font-ui text-[11.5px] leading-snug text-paper/95 shadow-sm backdrop-blur-md sm:text-xs"
+          >
+            👆 Kéo ngang tờ thư hoặc bấm nút xoay bên phải để lật mặt sau xem Thiệp Sến nha ↻
+          </p>
         </div>
 
         <div
@@ -521,6 +457,14 @@ export function FeaturedPostcard({ onClose }: { onClose: () => void }) {
               <SenPostcardFace />
             </div>
           </motion.div>
+        </div>
+
+        {/* Nút dẫn sang Bước 2 ngay bên dưới túi phong bì */}
+        <div data-no-sky className="mt-7 flex justify-center">
+          <ShimmerButton onClick={onNextStep} className="whitespace-nowrap px-6 py-3 text-xs sm:px-7 sm:py-3.5 sm:text-sm">
+            <span>Đọc xong rồi • Sang Bước 2: Lời Nguyện</span>
+            <ArrowRight className="h-4 w-4 text-champagne" strokeWidth={2} />
+          </ShimmerButton>
         </div>
       </div>
 

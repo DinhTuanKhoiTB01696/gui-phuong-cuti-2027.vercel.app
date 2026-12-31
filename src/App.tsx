@@ -6,6 +6,7 @@ import { BottomDock, type ReadingTab } from './components/BottomDock';
 import { EmojiOverlay } from './components/EmojiOverlay';
 import { FeaturedPostcard } from './components/FeaturedPostcard';
 import { FinaleOverlay } from './components/FinaleOverlay';
+import { GardenForeground } from './components/GardenForeground';
 import { IntroScreen } from './components/IntroScreen';
 import { MusicToggle } from './components/MusicToggle';
 import { PromiseAndGuestbook } from './components/PromiseAndGuestbook';
@@ -48,20 +49,20 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [stage, activeTab]);
 
-  /** Chạm nền trời 3D → raycast bắn pháo bông 3D đúng tọa độ + 3–5 icon nổi nhẹ */
+  /** Chạm nền trời 3D → raycast bắn pháo bông 3D đúng tọa độ + icon nổi nhẹ */
   const onSkyPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-no-sky], button, a, input, textarea, label, select')) return;
-    if (stage === 'finale') {
-      const nx = Math.abs(e.clientX / window.innerWidth - 0.5);
-      const ny = Math.abs(e.clientY / window.innerHeight - 0.46);
-      if (nx < 0.24 && ny < 0.28) return;
-    }
     webglRef.current?.burstFireworkAtClient(e.clientX, e.clientY);
     emojiRain.spawn(e.clientX, e.clientY);
   };
 
-  /** Bấm "Thắp sáng 2027 ✨": chạy nhạc đồng bộ + 3.5s bướm xoáy/pháo bông/2027 → hiện thanh điều hướng đáy */
+  /**
+   * Bấm "Thắp sáng 2027 ✨":
+   * 1) Mở khóa và phát đồng bộ /music/golden-hour.m4a cho iOS & Android
+   * 2) Chạy animation biến hình 3D 2026 → 2027 (~1.8s) + bắn 5 quả pháo bông 3D nhiều màu
+   * 3) Sau ~2.4s tự động mở Bước 1/4: Thư tay (FeaturedPostcard) để Phương đọc ngay không cần tự mò nút
+   */
   const handleIgnite = () => {
     audioEngine.startSync();
     setStage('igniting');
@@ -70,7 +71,9 @@ export default function App() {
     if (igniteTimerRef.current !== null) window.clearTimeout(igniteTimerRef.current);
     igniteTimerRef.current = window.setTimeout(() => {
       setDockVisible(true);
-    }, 3500);
+      setActiveTab('letter');
+      setStage('reading');
+    }, 2400);
   };
 
   const handleSelectTab = (tab: ReadingTab) => {
@@ -78,10 +81,22 @@ export default function App() {
     setStage('reading');
   };
 
+  /** Nút X góc trên phải của Thư tay → quay ra ngắm chữ 2027 & vườn hoa hồng 3D */
   const handleCloseLetter = () => {
     setActiveTab(null);
     setDockVisible(true);
-    setStage('igniting');
+    setStage('sky2027');
+  };
+
+  const handleNextFromLetter = () => {
+    setActiveTab('blessing');
+    setStage('reading');
+  };
+
+  const handleNextFromBlessing = () => {
+    webglRef.current?.launchHeartSalvo(4);
+    setActiveTab('guestbook');
+    setStage('reading');
   };
 
   const handleOpenFinale = () => {
@@ -99,6 +114,9 @@ export default function App() {
   return (
     <div className="relative min-h-[100dvh] overflow-x-hidden" onPointerDown={onSkyPointerDown}>
       <WebGLStage ref={webglRef} stage={stage} replayNonce={replayNonce} />
+
+      {/* Vườn hoa hồng & hoa anh đào thật ở đáy màn hình kèm đom đóm bay nhẹ */}
+      <GardenForeground dimmed={stage === 'reading' && activeTab === 'letter'} />
 
       <EmojiOverlay />
 
@@ -126,19 +144,37 @@ export default function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="pointer-events-none relative z-10 flex min-h-[100dvh] flex-col items-center justify-end pb-28 text-center"
+            transition={{ duration: 0.45 }}
+            className="pointer-events-none relative z-10 flex min-h-[100dvh] flex-col items-center justify-end pb-24 text-center"
           >
-            {dockVisible && (
-              <motion.p
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 0.86, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="font-serif text-lg italic text-paper/85 sm:text-xl"
-              >
-                Chọn một mục bên dưới để mở thư đầu năm nha 💌
-              </motion.p>
-            )}
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.45, duration: 0.6 }}
+              className="rounded-full border border-white/15 bg-black/45 px-4 py-1.5 font-serif text-lg italic text-paper shadow-md backdrop-blur-md sm:text-xl"
+            >
+              Chào mừng năm mới 2027 ✨ Đang mở thư gửi Mỹ Phương...
+            </motion.p>
+          </motion.main>
+        )}
+
+        {stage === 'sky2027' && (
+          <motion.main
+            key="sky2027"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.45 }}
+            className="pointer-events-none relative z-10 flex min-h-[100dvh] flex-col items-center justify-end pb-24 text-center"
+          >
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="rounded-full border border-white/15 bg-black/45 px-4 py-1.5 font-ui text-xs font-medium text-paper/95 shadow-md backdrop-blur-md sm:text-sm"
+            >
+              ✨ Chạm trời bắn pháo hoa 3D · Chọn bước bên dưới để mở lại thư nha 💌
+            </motion.p>
           </motion.main>
         )}
 
@@ -150,11 +186,13 @@ export default function App() {
             exit={{ opacity: 0, y: -12 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             className={`relative z-10 flex min-h-[100dvh] flex-col items-center justify-center px-3 pb-28 pt-14 sm:px-6 ${
-              activeTab === 'letter' ? 'sm:pt-12' : 'pt-20'
+              activeTab === 'letter' ? 'sm:pt-12' : 'pt-16'
             }`}
           >
-            {activeTab === 'letter' && <FeaturedPostcard onClose={handleCloseLetter} />}
-            {activeTab === 'blessing' && <BlessingCard onOpenFinale={handleOpenFinale} />}
+            {activeTab === 'letter' && (
+              <FeaturedPostcard onClose={handleCloseLetter} onNextStep={handleNextFromLetter} />
+            )}
+            {activeTab === 'blessing' && <BlessingCard onNextStep={handleNextFromBlessing} />}
             {activeTab === 'guestbook' && (
               <PromiseAndGuestbook
                 onOpenFinale={handleOpenFinale}
@@ -175,7 +213,7 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {dockVisible && (stage === 'igniting' || stage === 'reading') && (
+        {dockVisible && (stage === 'sky2027' || stage === 'reading') && (
           <BottomDock activeTab={activeTab} onSelect={handleSelectTab} onOpenFinale={handleOpenFinale} />
         )}
       </AnimatePresence>
