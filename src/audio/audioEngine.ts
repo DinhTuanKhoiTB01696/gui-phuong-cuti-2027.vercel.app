@@ -1,38 +1,26 @@
 import { useSyncExternalStore } from 'react';
-import { TRACKS } from '../data/tracks';
-import { PianoSynth } from './pianoSynth';
-
-export type AudioMode = 'idle' | 'file' | 'demo';
 
 export interface AudioState {
-  trackIndex: number;
+  /** Chỉ true khi thẻ <audio> thật sự đang chạy (!audio.paused) */
   playing: boolean;
-  mode: AudioMode;
-  /** index các bài chưa có file trong public/music → đang dùng bản demo piano */
-  missing: number[];
+  /** Đánh dấu user đã muốn bật nhạc (để gắn fallback 1 lần nếu trình duyệt chặn) */
+  wanted: boolean;
 }
 
-type AnyWindow = Window & { webkitAudioContext?: typeof AudioContext };
-
-const mp3FallbackOf = (src: string) => (src.endsWith('.m4a') ? src.replace(/\.m4a$/, '.mp3') : null);
-
 /**
- * Quản lý nhạc nền.
- * - Ưu tiên phát file thật qua thẻ <audio playsInline preload="auto">.
- * - `start()` / `selectTrack()` PHẢI được gọi đồng bộ trong onClick để iOS/Android
- *   cho phép phát: gọi `audio.play()` ngay lập tức, không setTimeout, không
- *   createMediaElementSource.
- * - Nếu chưa có file `.m4a` (và `.mp3` dự phòng) → tự chuyển êm sang piano Web Audio.
+ * Bộ điều khiển 1 bài nhạc duy nhất (`/music/golden-hour.m4a`) phát trực tiếp từ
+ * thẻ <audio playsInline preload="auto" loop> (KHÔNG nối qua AudioContext).
+ *
+ * - `startSync()` gọi đồng bộ ngay trong `onPointerDown` / `onClick` (không setTimeout,
+ *   không await trước `play()`) để iOS Safari & Android Chrome phát tức thì.
+ * - Nếu trình duyệt vẫn chặn ở lần mở màn, gắn fallback 1 lần duy nhất vào cú chạm tiếp theo.
+ * - Trạng thái `playing` luôn phản ánh đúng `!audio.paused`.
  */
-class AudioEngine {
+class GoldenHourAudio {
   private el: HTMLAudioElement | null = null;
-  private ctx: AudioContext | null = null;
-  private synth: PianoSynth | null = null;
-  private wantPlay = false;
-  private missing = new Set<number>();
-  private triedMp3 = new Set<number>();
   private listeners = new Set<() => void>();
-  private state: AudioState = { trackIndex: 0, playing: false, mode: 'idle', missing: [] };
+  private fallbackAttached = false;
+  private state: AudioState = { playing: false, wanted: false };
 
   subscribe = (fn: () => void) => {
     this.listeners.add(fn);
@@ -43,138 +31,98 @@ class AudioEngine {
 
   getState = () => this.state;
 
-  private set(patch: Partial<AudioState>) {
-    this.state = { ...this.state, ...patch, missing: [...this.missing] };
+  private sync(wanted?: boolean) {
+    const playing = Boolean(this.el && !this.el.paused && !this.el.ended);
+    const nextWanted = wanted ?? this.state.wanted;
+    if (this.state.playing === playing && this.state.wanted === nextWanted) return;
+    this.state = { playing, wanted: nextWanted };
     this.listeners.forEach((l) => l());
   }
 
-  attach(el: HTMLAudioElement) {
-    if (this.el === el) return;
-    this.el = el;
-    el.loop = true;
-    el.addEventListener('error', this.onMediaError);
-    el.addEventListener('playing', () => {
-      if (this.wantPlay) this.set({ playing: true, mode: 'file' });
-    });
-    el.src = TRACKS[this.state.trackIndex].src;
-  }
-
-  private onMediaError = () => {
-    const el = this.el;
-    const src = el?.getAttribute('src');
-    if (!el || !src) return;
-    this.handleSourceFailed(this.state.trackIndex, src);
+  private onElementChange = () => {
+    if (this.el && !this.el.paused) this.detachFallback();
+    this.sync();
   };
 
-  private handleSourceFailed(idx: number, failedSrc: string) {
+  attach(el: HTMLAudioElement) {
+    if (this.el === el) return;
+    if (this.el) {
+      this.el.removeEventListener('play', this.onElementChange);
+      this.el.removeEventListener('playing', this.onElementChange);
+      this.el.removeEventListener('pause', this.onElementChange);
+      this.el.removeEventListener('ended', this.onElementChange);
+    }
+    this.el = el;
+    el.addEventListener('play', this.onElementChange);
+    el.addEventListener('playing', this.onElementChange);
+    el.addEventListener('pause', this.onElementChange);
+    el.addEventListener('ended', this.onElementChange);
+    this.sync();
+  }
+
+  private onFirstGestureFallback = () => {
+    this.fallbackAttached = false;
+    if (!this.state.wanted || !this.el || !this.el.paused) return;
+    this.playDirect();
+  };
+
+  private attachFallback() {
+    if (this.fallbackAttached) return;
+    this.fallbackAttached = true;
+    window.addEventListener('pointerdown', this.onFirstGestureFallback, { capture: true, once: true });
+    window.addEventListener('touchend', this.onFirstGestureFallback, { capture: true, once: true });
+  }
+
+  private detachFallback() {
+    if (!this.fallbackAttached) return;
+    this.fallbackAttached = false;
+    window.removeEventListener('pointerdown', this.onFirstGestureFallback, { capture: true });
+    window.removeEventListener('touchend', this.onFirstGestureFallback, { capture: true });
+  }
+
+  private playDirect() {
     const el = this.el;
-    if (el && el.getAttribute('src') !== failedSrc) return;
-    const mp3 = mp3FallbackOf(TRACKS[idx].src);
-    if (el && mp3 && failedSrc !== mp3 && !this.triedMp3.has(idx) && !this.missing.has(idx)) {
-      this.triedMp3.add(idx);
-      el.src = mp3;
-      if (this.wantPlay && this.state.trackIndex === idx) {
-        el.play().catch((err: DOMException) => {
-          if (err?.name === 'AbortError') return;
-          this.handleSourceFailed(idx, mp3);
+    if (!el) return;
+    const promise = el.play();
+    this.sync(true);
+    if (promise && typeof promise.catch === 'function') {
+      promise
+        .then(() => {
+          this.detachFallback();
+          this.sync(true);
+        })
+        .catch(() => {
+          // Trình duyệt chặn autoplay ở cú chạm này -> thử lại đúng 1 lần ở cú chạm kế tiếp
+          this.sync(true);
+          if (this.state.wanted && el.paused) this.attachFallback();
         });
-      }
-      return;
     }
-    this.markMissing(idx);
   }
 
-  private markMissing(idx: number) {
-    const isNew = !this.missing.has(idx);
-    this.missing.add(idx);
-    if (this.wantPlay && this.state.trackIndex === idx) this.startDemo(idx);
-    else if (isNew) this.set({});
-  }
-
-  /** Mở khóa AudioContext trong cùng cử chỉ chạm (cho bản demo piano) */
-  private unlockContext() {
-    if (!this.ctx) {
-      const AC = window.AudioContext || (window as AnyWindow).webkitAudioContext;
-      if (!AC) return;
-      this.ctx = new AC();
-      this.synth = new PianoSynth(this.ctx);
-    }
-    if (this.ctx.state !== 'running') void this.ctx.resume();
-    // phát 1 buffer im lặng → iOS mở khóa hẳn
-    const buf = this.ctx.createBuffer(1, 1, 22050);
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
-    src.connect(this.ctx.destination);
-    src.start(0);
-  }
-
-  private startDemo(idx: number) {
-    if (!this.wantPlay || !this.synth) return;
-    this.el?.pause();
-    this.synth.play(TRACKS[idx].demo);
-    this.set({ playing: true, mode: 'demo' });
-  }
-
-  /** Gọi đồng bộ trong onClick */
-  start() {
+  /** Gọi ĐỒNG BỘ trực tiếp trong onPointerDown / onClick */
+  startSync() {
     const el = this.el;
-    const idx = this.state.trackIndex;
-    this.wantPlay = true;
-
-    if (!el || this.missing.has(idx)) {
-      this.unlockContext();
-      this.startDemo(idx);
+    if (!el) return;
+    if (!el.paused) {
+      this.sync(true);
       return;
     }
-
-    // 1) play() NGAY LẬP TỨC trong cử chỉ người dùng
-    const attemptedSrc = el.getAttribute('src') ?? TRACKS[idx].src;
-    const p = el.play();
-    // 2) mở khóa thêm AudioContext để sẵn sàng fallback
-    this.unlockContext();
-    this.set({ playing: true, mode: 'file' });
-
-    p?.catch((err: DOMException) => {
-      if (err?.name === 'AbortError') return; // đổi bài giữa chừng
-      if (err?.name === 'NotAllowedError') {
-        this.wantPlay = false;
-        this.set({ playing: false, mode: 'idle' });
-        return;
-      }
-      this.handleSourceFailed(idx, attemptedSrc); // NotSupportedError: file chưa có
-    });
+    this.playDirect();
   }
 
   pause() {
-    this.wantPlay = false;
+    this.detachFallback();
     this.el?.pause();
-    this.synth?.stop();
-    this.set({ playing: false });
+    this.sync(false);
   }
 
   toggle() {
-    if (this.state.playing) this.pause();
-    else this.start();
-  }
-
-  /** Gọi đồng bộ trong onClick */
-  selectTrack(idx: number) {
-    if (idx === this.state.trackIndex && this.state.playing) return;
-    this.synth?.stop();
-    const el = this.el;
-    this.state = { ...this.state, trackIndex: idx };
-    if (el) {
-      el.pause();
-      if (!this.missing.has(idx)) {
-        const mp3 = mp3FallbackOf(TRACKS[idx].src);
-        el.src = this.triedMp3.has(idx) && mp3 ? mp3 : TRACKS[idx].src;
-      }
-    }
-    this.start();
+    if (this.el && !this.el.paused) this.pause();
+    else this.startSync();
   }
 }
 
-export const audioEngine = new AudioEngine();
+export const audioEngine = new GoldenHourAudio();
 
 export function useAudioState(): AudioState {
   return useSyncExternalStore(audioEngine.subscribe, audioEngine.getState, audioEngine.getState);

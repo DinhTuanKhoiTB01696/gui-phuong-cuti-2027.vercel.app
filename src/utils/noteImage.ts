@@ -16,7 +16,6 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number
         continue;
       }
       if (line) out.push(line);
-      // từ quá dài → cắt theo ký tự
       if (ctx.measureText(word).width > maxWidth) {
         let chunk = '';
         for (const ch of Array.from(word)) {
@@ -43,14 +42,14 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-/** Vẽ tờ giấy nhớ thành ảnh PNG 1080×1350 (tỉ lệ 4:5 hợp gửi chat / story) */
+/** Vẽ tờ giấy nhớ thành ảnh PNG 1080×1350 (tỉ lệ 4:5 hợp gửi Messenger/Zalo) */
 export async function renderNotePng(note: GuestNote): Promise<Blob> {
   try {
     await Promise.all([
-      document.fonts.load('700 48px "Quicksand"'),
-      document.fonts.load('500 44px "Be Vietnam Pro"'),
+      document.fonts.load('500 44px "Mali"'),
+      document.fonts.load('600 36px "Be Vietnam Pro"'),
       document.fonts.load('700 64px "Dancing Script"'),
-      document.fonts.load('italic 700 60px "Playfair Display"'),
+      document.fonts.load('italic 700 64px "Cormorant Garamond"'),
     ]);
   } catch {
     /* thiếu font → dùng font hệ thống */
@@ -62,104 +61,104 @@ export async function renderNotePng(note: GuestNote): Promise<Blob> {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas không khả dụng');
 
-  // nền đêm pháo hoa
+  // Nền đêm nhung sâu
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#2b0d2d');
-  bg.addColorStop(1, '#140718');
+  bg.addColorStop(0, '#120614');
+  bg.addColorStop(1, '#240b26');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
-  for (let i = 0; i < 140; i++) {
-    ctx.globalAlpha = Math.random() * 0.8 + 0.2;
-    ctx.fillStyle = ['#ffd79a', '#ff9ec4', '#ffffff'][i % 3];
+  for (let i = 0; i < 120; i++) {
+    ctx.globalAlpha = Math.random() * 0.75 + 0.15;
+    ctx.fillStyle = ['#ffd79a', '#ff9ec4', '#fbf6f0'][i % 3];
     ctx.beginPath();
-    ctx.arc(Math.random() * W, Math.random() * H, Math.random() * 2.4 + 0.6, 0, Math.PI * 2);
+    ctx.arc(Math.random() * W, Math.random() * H, Math.random() * 2.2 + 0.5, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
 
-  // tờ giấy nhớ
+  // Tờ giấy nhớ viết tay
   ctx.save();
   ctx.translate(W / 2, 640);
-  ctx.rotate(-0.025);
+  ctx.rotate(-0.022);
   const nw = 880;
   const nh = 1000;
-  ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 50;
-  ctx.shadowOffsetY = 24;
+  ctx.shadowColor = 'rgba(6,1,8,0.52)';
+  ctx.shadowBlur = 54;
+  ctx.shadowOffsetY = 26;
   const paper = ctx.createLinearGradient(0, -nh / 2, 0, nh / 2);
-  paper.addColorStop(0, '#ffe1ee');
-  paper.addColorStop(1, '#ffc6dd');
+  paper.addColorStop(0, '#fce4ee');
+  paper.addColorStop(1, '#f8cee0');
   ctx.fillStyle = paper;
   roundRect(ctx, -nw / 2, -nh / 2, nw, nh, 18);
   ctx.fill();
   ctx.shadowColor = 'transparent';
 
-  // dòng kẻ
-  ctx.strokeStyle = 'rgba(236,72,153,0.16)';
+  // Dòng kẻ ngang mảnh
+  ctx.strokeStyle = 'rgba(190, 24, 93, 0.14)';
   ctx.lineWidth = 2;
-  for (let y = -nh / 2 + 260; y < nh / 2 - 150; y += 66) {
+  for (let y = -nh / 2 + 265; y < nh / 2 - 150; y += 64) {
     ctx.beginPath();
-    ctx.moveTo(-nw / 2 + 60, y);
-    ctx.lineTo(nw / 2 - 60, y);
+    ctx.moveTo(-nw / 2 + 64, y);
+    ctx.lineTo(nw / 2 - 64, y);
     ctx.stroke();
   }
 
-  // băng keo washi
+  // Băng keo washi mờ
   ctx.save();
-  ctx.rotate(0.06);
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
-  ctx.fillRect(-130, -nh / 2 - 30, 260, 64);
+  ctx.rotate(0.05);
+  ctx.fillStyle = 'rgba(255, 250, 246, 0.58)';
+  ctx.fillRect(-130, -nh / 2 - 28, 260, 60);
   ctx.restore();
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#9d174d';
-  ctx.font = 'italic 700 58px "Playfair Display", Georgia, serif';
-  ctx.fillText('Lưu bút 2027 gửi Khôi 💌', 0, -nh / 2 + 120);
+  ctx.fillStyle = '#8b184a';
+  ctx.font = 'italic 700 66px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText('Lưu bút 2027 gửi Khôi 💌', 0, -nh / 2 + 122);
 
-  // chip cảm xúc
-  ctx.font = '700 38px "Quicksand", sans-serif';
-  const chipW = Math.min(nw - 120, ctx.measureText(note.mood).width + 70);
-  ctx.fillStyle = '#ffffff';
-  roundRect(ctx, -chipW / 2, -nh / 2 + 160, chipW, 66, 33);
+  // Chip cảm xúc
+  ctx.font = '600 34px "Be Vietnam Pro", sans-serif';
+  const chipW = Math.min(nw - 120, ctx.measureText(note.mood).width + 72);
+  ctx.fillStyle = 'rgba(255, 253, 251, 0.92)';
+  roundRect(ctx, -chipW / 2, -nh / 2 + 160, chipW, 64, 32);
   ctx.fill();
-  ctx.fillStyle = '#db2777';
-  ctx.fillText(note.mood, 0, -nh / 2 + 206);
+  ctx.fillStyle = '#be185d';
+  ctx.fillText(note.mood, 0, -nh / 2 + 204);
 
-  // lời nhắn (tự thu nhỏ chữ nếu dài)
+  // Lời nhắn viết tay Mali
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#4a1230';
-  let size = 46;
+  ctx.fillStyle = '#461b30';
+  let size = 44;
   let lines: string[] = [];
   const maxW = nw - 140;
   const message = note.message || '(Phương chỉ gửi cảm xúc thôi nè 🩷)';
   for (; size >= 26; size -= 2) {
-    ctx.font = `500 ${size}px "Be Vietnam Pro", "Quicksand", sans-serif`;
+    ctx.font = `500 ${size}px "Mali", "Be Vietnam Pro", sans-serif`;
     lines = wrapLines(ctx, message, maxW);
-    if (lines.length * size * 1.45 <= 560) break;
+    if (lines.length * size * 1.48 <= 550) break;
   }
-  const lh = size * 1.45;
-  lines.slice(0, 22).forEach((l, i) => ctx.fillText(l, -nw / 2 + 70, -nh / 2 + 310 + i * lh));
+  const lh = size * 1.48;
+  lines.slice(0, 20).forEach((l, i) => ctx.fillText(l, -nw / 2 + 70, -nh / 2 + 312 + i * lh));
 
-  // chữ ký
+  // Chữ ký Dancing Script
   ctx.textAlign = 'right';
   ctx.fillStyle = '#be185d';
-  ctx.font = '700 64px "Dancing Script", cursive';
-  ctx.fillText(`— ${note.author}`, nw / 2 - 60, nh / 2 - 90);
-  ctx.font = '600 28px "Quicksand", sans-serif';
-  ctx.fillStyle = '#9d4b73';
-  ctx.fillText(formatDateVi(note.createdAt), nw / 2 - 60, nh / 2 - 40);
+  ctx.font = '700 66px "Dancing Script", cursive';
+  ctx.fillText(`— ${note.author}`, nw / 2 - 64, nh / 2 - 90);
+  ctx.font = '500 26px "Be Vietnam Pro", sans-serif';
+  ctx.fillStyle = '#9b5b78';
+  ctx.fillText(formatDateVi(note.createdAt), nw / 2 - 64, nh / 2 - 42);
 
-  // ghim
-  ctx.fillStyle = '#ec4899';
+  // Ghim hồng
+  ctx.fillStyle = '#d12e6e';
   ctx.beginPath();
-  ctx.arc(nw / 2 - 70, -nh / 2 + 50, 18, 0, Math.PI * 2);
+  ctx.arc(nw / 2 - 70, -nh / 2 + 52, 17, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd79a';
-  ctx.font = '700 36px "Quicksand", sans-serif';
-  ctx.fillText('💌 Happy New Year 2027 • Khôi ✈ Mỹ Phương 🩷', W / 2, H - 70);
+  ctx.font = '500 32px "Be Vietnam Pro", sans-serif';
+  ctx.fillText('💌 Happy New Year 2027 • Khôi ✈ Mỹ Phương 🩷', W / 2, H - 68);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không xuất được ảnh'))), 'image/png'),

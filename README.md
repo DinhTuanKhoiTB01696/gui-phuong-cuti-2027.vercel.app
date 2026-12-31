@@ -2,15 +2,26 @@
 
 > ❤️ 🩷 🧡 💛 💚 💙 🩵 💜 🤍 ❤️‍🔥 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 🫶 🫰 🤟 😍 😘 😻 💌
 
-Trang web chúc mừng Năm Mới 2027 chủ đề **"Pháo Hoa Hồng 2027 × Bưu Thiếp Sến 2 Mặt"** dành tặng **Nguyễn Mỹ Phương**, dựng trên React + Vite + TypeScript + Tailwind CSS.
-
-Bản khung mẫu chạy đẹp ngay cả khi chưa thêm ảnh thật hoặc file nhạc thật (có sẵn khung Polaroid hồng pastel & giai điệu piano Web Audio dự phòng).
+Trang web chúc mừng Năm Mới 2027 chủ đề **"Pháo Hoa Hồng 2027 × Bưu Thiếp Sến 2 Mặt"** dành tặng **Nguyễn Mỹ Phương**, dựng trên React + Vite + TypeScript + Tailwind CSS + Framer Motion.
 
 ---
 
-## 📸 Vị trí thả ảnh kỷ niệm (`public/images/`)
+## 🎨 Tài nguyên đã tích hợp sẵn
 
-Thả 5 tấm ảnh vào thư mục `public/images/` đúng tên file bên dưới (tỉ lệ dọc `4:5` hiển thị đẹp nhất):
+### Hoa lá & Sticker mặt trước (`public/art/`)
+- `public/art/card-bg-roses.jpg` — Nền hoa hồng & lan tím (Tấm 1, 3, 5)
+- `public/art/card-bg-fireworks.jpg` — Nền hoa anh đào & pháo hoa vàng (Tấm 2, 4)
+- `public/art/sticker-chihuahua.png` — Sticker Chihuahua đội vương miện nơ hồng (tách nền)
+- `public/art/sticker-kitten.png` — Sticker mèo trắng ôm hoa hồng (tách nền)
+
+### Nhạc nền duy nhất (`public/music/`)
+- `public/music/golden-hour.m4a` — **golden hour — JVKE** (đã tối ưu AAC 128k, 44.1kHz, stereo, `+faststart` để load tức thì trên iPhone/4G)
+
+---
+
+## 📸 Vị trí thả 5 ảnh kỷ niệm Polaroid (`public/images/`)
+
+Thả 5 tấm ảnh vào `public/images/` đúng tên file bên dưới (tỉ lệ dọc `4:5` đẹp nhất). Khi chưa có ảnh, web tự hiển thị khung chờ Polaroid màu hồng pastel:
 
 | STT | Đường dẫn file | Tấm bưu thiếp |
 | :-: | :--- | :--- |
@@ -19,21 +30,6 @@ Thả 5 tấm ảnh vào thư mục `public/images/` đúng tên file bên dư�
 | 03 | `public/images/ny-03.jpg` | Tấm 3 — Ước Mơ 2027: Đi Một Nơi Thật Xa |
 | 04 | `public/images/ny-04.jpg` | Tấm 4 — Hồng Ân & Lời Chúa Ngày Đầu Năm 01/01 |
 | 05 | `public/images/ny-05.jpg` | Tấm 5 — Chốt Kèo 2027 Nha Người Đẹp |
-
----
-
-## 🎵 Vị trí thả nhạc nền (`public/music/`)
-
-Thả file nhạc `.m4a` (hoặc `.mp3` cùng tên) vào thư mục `public/music/`. Nếu file nào chưa có, máy chọn nhạc sẽ tự động phát bản piano Web Audio nhẹ nhàng kèm nhãn `Bản demo • chờ thêm file nhạc`:
-
-| STT | Đường dẫn file | Bài hát | Nhãn |
-| :-: | :--- | :--- | :--- |
-| 01 | `public/music/new-years-day.m4a` | New Year's Day — Taylor Swift | Âu Mỹ • Ấm áp đầu năm |
-| 02 | `public/music/golden-hour.m4a` | Golden Hour — JVKE | Âu Mỹ • Hợp pháo hoa |
-| 03 | `public/music/lover.m4a` | Lover — Taylor Swift | Âu Mỹ • Ngọt ngào tông hồng |
-| 04 | `public/music/mot-nam-moi-binh-an.m4a` | Một Năm Mới Bình An (Piano) | Nhạc Việt • Bình an |
-| 05 | `public/music/bat-tinh-yeu-len.m4a` | Bật Tình Yêu Lên — Tăng Duy Tân & Hòa Minzy | Nhạc Việt • Vui nhộn |
-| 06 | `public/music/co-em.m4a` | Có Em — Madihu ft. Low G | Nhạc Việt • Chill nhẹ |
 
 ---
 

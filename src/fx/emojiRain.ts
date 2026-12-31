@@ -34,41 +34,41 @@ export const emojiRain = {
     };
   },
 
-  /** Tung icon tại điểm chạm */
-  spawn(x: number, y: number, count = window.innerWidth < 640 ? 9 : 13) {
+  /** Nổi nhẹ 3–5 icon tình cảm tại điểm chạm trời đêm */
+  spawn(x: number, y: number, count = 3 + Math.floor(Math.random() * 3)) {
     emit(
-      Array.from({ length: count }, () => ({
+      Array.from({ length: count }, (_, i) => ({
         id: ++uid,
         emoji: pickEmoji(),
-        x,
-        y,
-        dx: rand(-150, 150),
-        up: rand(-150, -50),
-        dy: rand(160, 340),
-        rot: rand(-120, 120),
-        dur: rand(1.6, 2.5),
-        scale: rand(0.8, 1.5),
-        delay: 0,
+        x: x + rand(-18, 18),
+        y: y + rand(-10, 10),
+        dx: rand(-78, 78),
+        up: rand(-155, -85),
+        dy: 0,
+        rot: rand(-35, 35),
+        dur: rand(1.7, 2.4),
+        scale: rand(0.95, 1.35),
+        delay: i * 0.05,
         fall: false,
       })),
     );
   },
 
-  /** Mưa icon rơi từ trên xuống toàn màn hình */
-  rain(count = window.innerWidth < 640 ? 22 : 36) {
+  /** Mưa icon nhẹ rơi từ trên xuống khi chốt kèo / giao thừa */
+  rain(count = window.innerWidth < 640 ? 18 : 28) {
     emit(
       Array.from({ length: count }, () => ({
         id: ++uid,
         emoji: pickEmoji(),
-        x: rand(0, window.innerWidth),
+        x: rand(24, window.innerWidth - 24),
         y: -40,
-        dx: rand(-60, 60),
+        dx: rand(-55, 55),
         up: 0,
         dy: window.innerHeight + 80,
-        rot: rand(-180, 180),
-        dur: rand(2.6, 4.2),
-        scale: rand(0.8, 1.6),
-        delay: rand(0, 1.4),
+        rot: rand(-140, 140),
+        dur: rand(2.8, 4.4),
+        scale: rand(0.85, 1.45),
+        delay: rand(0, 1.5),
         fall: true,
       })),
     );

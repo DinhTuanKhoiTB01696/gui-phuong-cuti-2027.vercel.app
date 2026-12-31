@@ -6,13 +6,15 @@ export interface CardVerse {
 
 export interface Postcard {
   no: number;
-  /** Mặt trước — thiệp sến WordArt */
+  /** Ảnh nền hoa lá/pháo hoa thật ở mặt trước (xen kẽ roses & fireworks) */
+  frontBg: string;
+  /** Mặt trước — phong cách Thiệp Sến */
   front: {
+    flourish: string;
     title: string;
     lines: string[];
-    stickers: [string, string, string, string];
   };
-  /** Mặt sau — bưu thiếp POST CARD. Dùng **...** để tô bút nhớ hồng */
+  /** Mặt sau — bưu thiếp POST CARD viết tay. Dùng **...** để tô bút nhớ hồng */
   back: {
     heading: string;
     paragraphs: string[];
@@ -28,7 +30,9 @@ export interface Postcard {
 export const POSTCARDS: Postcard[] = [
   {
     no: 1,
+    frontBg: '/art/card-bg-roses.jpg',
     front: {
+      flourish: 'Happy New Year 2027',
       title: 'Năm Mới Tới Rồi!',
       lines: [
         'Hôm nay năm mới tới rồi',
@@ -36,7 +40,6 @@ export const POSTCARDS: Postcard[] = [
         'Đưa người đẹp ghé nhà thờ',
         "Ai nhìn cũng hỏi: 'Ủa là thiệt hông?!' 🌹✨",
       ],
-      stickers: ['😻', '🎀', '🌹', '💌'],
     },
     back: {
       heading: 'Đêm Noel “Peak Nhất” 2026',
@@ -50,10 +53,11 @@ export const POSTCARDS: Postcard[] = [
   },
   {
     no: 2,
+    frontBg: '/art/card-bg-fireworks.jpg',
     front: {
+      flourish: 'Happy New Year 2027',
       title: 'BÁO CÁO TỔNG KẾT 2026',
       lines: ['Chạy đủ 100% KPI ✅', 'Biến số dễ thương nhất tháng 12:', 'Gặp được Nguyễn Mỹ Phương 💖🦋'],
-      stickers: ['📈', '🦋', '🧸', '💖'],
     },
     back: {
       heading: '1 Tháng Trôi Nhanh & Thay Đổi Vì Bà',
@@ -68,7 +72,9 @@ export const POSTCARDS: Postcard[] = [
   },
   {
     no: 3,
+    frontBg: '/art/card-bg-roses.jpg',
     front: {
+      flourish: 'Happy New Year 2027',
       title: 'CHÚC NĂM MỚI 2027',
       lines: [
         'Một bầu trời sức khỏe',
@@ -76,7 +82,6 @@ export const POSTCARDS: Postcard[] = [
         'Một đại dương bình an',
         'Và một chuyến đi chơi xa chỉ có hai ta 🩷✈️',
       ],
-      stickers: ['✈️', '🌈', '🍰', '🩷'],
     },
     back: {
       heading: 'Ước Mơ 2027: Đi Một Nơi Thật Xa',
@@ -91,10 +96,11 @@ export const POSTCARDS: Postcard[] = [
   },
   {
     no: 4,
+    frontBg: '/art/card-bg-fireworks.jpg',
     front: {
+      flourish: 'Hồng Ân Đầu Năm 2027',
       title: '2027 AN LÀNH • HỒNG ÂN',
       lines: ['Nguyện xin Chúa luôn gìn giữ', '& ban thật nhiều bình an', 'cho Nguyễn Mỹ Phương 🤍✨'],
-      stickers: ['🕊️', '🤍', '🌟', '🌷'],
     },
     back: {
       heading: 'Lời Chúa Ngày Đầu Năm 01/01',
@@ -114,10 +120,11 @@ export const POSTCARDS: Postcard[] = [
   },
   {
     no: 5,
+    frontBg: '/art/card-bg-roses.jpg',
     front: {
+      flourish: 'Happy New Year 2027',
       title: 'CHỐT KÈO 2027',
       lines: ['Đọc hết mấy tấm thiệp sến này rồi...', 'Năm 2027 tiếp tục đồng hành', '& đi chơi cùng tui tiếp nha người đẹp? 🥺🩷'],
-      stickers: ['🥺', '🎀', '🫶', '💘'],
     },
     back: {
       heading: 'Chốt Kèo 2027 Nha Người Đẹp',

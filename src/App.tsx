@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { audioEngine } from './audio/audioEngine';
 import { NEW_YEAR_TARGET } from './data/constants';
 import { emojiRain } from './fx/emojiRain';
@@ -6,7 +7,7 @@ import { fireworks } from './fx/fireworks';
 import { Envelope } from './components/Envelope';
 import { Guestbook } from './components/Guestbook';
 import { IntroScreen } from './components/IntroScreen';
-import { Jukebox } from './components/Jukebox';
+import { MusicToggle } from './components/MusicToggle';
 import { PostcardDeck } from './components/PostcardDeck';
 import { EmojiRain, FireworksCanvas, SkyBackdrop } from './components/Sky';
 
@@ -20,7 +21,7 @@ export default function App() {
     if (audioRef.current) audioEngine.attach(audioRef.current);
   }, []);
 
-  // Đúng 0h giao thừa → bắn màn lớn
+  // Đúng 0h giao thừa 2027 → bắn màn lớn
   useEffect(() => {
     const ms = NEW_YEAR_TARGET - Date.now();
     if (ms <= 0 || ms > 2_147_000_000) return;
@@ -35,7 +36,7 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [stage]);
 
-  /** Chạm trời → pháo hoa + mưa icon (bỏ qua khi chạm vào nút/thiệp) */
+  /** Chạm nền trời đêm → bắn tia pháo hoa mềm + 3–5 icon nổi */
   const onSkyPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const t = e.target as HTMLElement;
     if (t.closest('[data-no-sky], button, a, input, textarea, label, select')) return;
@@ -43,9 +44,9 @@ export default function App() {
     emojiRain.spawn(e.clientX, e.clientY);
   };
 
-  /** Gọi ĐỒNG BỘ trong onClick của nút → mở khóa nhạc trên iPhone/Android */
+  /** Gọi đồng bộ trực tiếp trong onClick của nút mở màn → mở khóa audio trên iOS & Android */
   const enter = () => {
-    audioEngine.start();
+    audioEngine.startSync();
     fireworks.celebrate();
     setStage('envelope');
   };
@@ -55,16 +56,27 @@ export default function App() {
       <SkyBackdrop />
       <FireworksCanvas />
       <EmojiRain />
-      <audio ref={audioRef} playsInline preload="auto" loop />
 
-      <Jukebox />
+      {/* 1 thẻ <audio> duy nhất phát trực tiếp ra loa (KHÔNG qua AudioContext) */}
+      <audio ref={audioRef} src="/music/golden-hour.m4a" preload="auto" loop playsInline />
 
-      <main key={stage} className="stage-enter relative z-10">
-        {stage === 'intro' && <IntroScreen onEnter={enter} />}
-        {stage === 'envelope' && <Envelope onOpened={() => setStage('cards')} />}
-        {stage === 'cards' && <PostcardDeck onFinish={() => setStage('guestbook')} />}
-        {stage === 'guestbook' && <Guestbook onBack={() => setStage('cards')} />}
-      </main>
+      <MusicToggle />
+
+      <AnimatePresence mode="wait">
+        <motion.main
+          key={stage}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          className="relative z-10"
+        >
+          {stage === 'intro' && <IntroScreen onEnter={enter} />}
+          {stage === 'envelope' && <Envelope onOpened={() => setStage('cards')} />}
+          {stage === 'cards' && <PostcardDeck onFinish={() => setStage('guestbook')} />}
+          {stage === 'guestbook' && <Guestbook onBack={() => setStage('cards')} />}
+        </motion.main>
+      </AnimatePresence>
     </div>
   );
 }

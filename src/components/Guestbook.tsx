@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { fireworks } from '../fx/fireworks';
+import { motion } from 'framer-motion';
+import { Camera, Copy, Pin } from 'lucide-react';
+import { burstNoteConfetti } from '../fx/confetti';
 import { emojiRain } from '../fx/emojiRain';
+import { fireworks } from '../fx/fireworks';
 import { copyText, formatDateVi } from '../utils/clipboard';
 import { downloadBlob, renderNotePng } from '../utils/noteImage';
 import { loadLocalNotes, saveLocalNotes, syncNoteToRemote, type GuestNote } from '../utils/notesSync';
+import { BlurFade } from './ui/BlurFade';
+import { PaperGrain } from './ui/PaperGrain';
+import { ShimmerButton } from './ui/ShimmerButton';
 
 const MOODS = ['Cười xỉu vì thiệp sến 😂', 'Cảm động nhẹ 🥹', 'Chốt kèo đi chơi xa ✈️', 'Chúc năm mới Khôi 🫶'];
 const KHOI_NOTE =
@@ -27,7 +33,19 @@ function useToast() {
   return { msg, show };
 }
 
-function PhuongNote({ note, rotate, fresh, onToast, onRemove }: { note: GuestNote; rotate: number; fresh: boolean; onToast: (m: string) => void; onRemove: () => void }) {
+function PhuongNote({
+  note,
+  rotate,
+  fresh,
+  onToast,
+  onRemove,
+}: {
+  note: GuestNote;
+  rotate: number;
+  fresh: boolean;
+  onToast: (m: string) => void;
+  onRemove: () => void;
+}) {
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLElement>(null);
 
@@ -54,24 +72,50 @@ function PhuongNote({ note, rotate, fresh, onToast, onRemove }: { note: GuestNot
   };
 
   return (
-    <article ref={ref} className={`sticky-note pink ${fresh ? 'note-drop' : ''}`} style={{ rotate: `${rotate}deg` }}>
+    <motion.article
+      ref={ref}
+      initial={fresh ? { opacity: 0, y: -32, scale: 1.06, rotate: rotate - 3 } : false}
+      animate={{ opacity: 1, y: 0, scale: 1, rotate }}
+      transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+      className="sticky-note pink overflow-hidden"
+    >
+      <PaperGrain opacity={0.04} />
       <span className="pin" aria-hidden />
-      <span className="inline-block rounded-full bg-white/80 px-3 py-1 font-round text-xs font-bold text-[#db2777]">{note.mood}</span>
-      {note.message && <p className="mt-3 whitespace-pre-wrap break-words font-body text-[15px] leading-relaxed text-[#4a1230]">{note.message}</p>}
-      <p className="mt-3 text-right font-script text-2xl text-[#be185d]">— {note.author}</p>
-      <p className="text-right font-round text-[11px] text-[#9d4b73]">{formatDateVi(note.createdAt)}</p>
-      <div className="mt-3 flex flex-col gap-2">
-        <button type="button" onClick={copy} className="note-action">
-          Chép lời nhắn gửi Khôi (Messenger/Zalo) 📋
-        </button>
-        <button type="button" onClick={download} disabled={busy} className="note-action">
-          {busy ? 'Đang vẽ ảnh... ✨' : 'Tải ảnh tờ note kỷ niệm 📸'}
-        </button>
-        <button type="button" onClick={onRemove} className="self-end font-round text-[11px] font-semibold text-[#9d4b73]/70 underline-offset-2 hover:underline">
-          Gỡ tờ này
-        </button>
+      <div className="relative z-10">
+        <span className="inline-block rounded-full bg-white/85 px-3 py-1 font-ui text-xs font-semibold text-[#be185d]">
+          {note.mood}
+        </span>
+        {note.message && (
+          <p className="mt-3 whitespace-pre-wrap break-words font-hand text-[15.5px] leading-relaxed text-[#461b30]">
+            {note.message}
+          </p>
+        )}
+        <p className="mt-3 text-right font-script text-2xl font-bold text-[#be185d]">— {note.author}</p>
+        <p className="text-right font-ui text-[11px] text-[#9b5b78]">{formatDateVi(note.createdAt)}</p>
+        <div className="mt-3.5 flex flex-col gap-2">
+          <button type="button" onClick={copy} className="note-action inline-flex items-center justify-center gap-1.5">
+            <Copy className="h-3.5 w-3.5" />
+            <span>Chép lời nhắn gửi Khôi (Messenger/Zalo)</span>
+          </button>
+          <button
+            type="button"
+            onClick={download}
+            disabled={busy}
+            className="note-action inline-flex items-center justify-center gap-1.5"
+          >
+            <Camera className="h-3.5 w-3.5" />
+            <span>{busy ? 'Đang vẽ ảnh... ✨' : 'Tải ảnh tờ note kỷ niệm'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            className="self-end font-ui text-[11px] font-medium text-[#9b5b78]/75 underline-offset-2 hover:underline"
+          >
+            Gỡ tờ này
+          </button>
+        </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 
@@ -102,7 +146,8 @@ export function Guestbook({ onBack }: { onBack: () => void }) {
     const rect = (e.currentTarget.querySelector('button[type=submit]') as HTMLElement | null)?.getBoundingClientRect();
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
     const y = rect ? rect.top : window.innerHeight / 2;
-    fireworks.burstAt(x, Math.max(80, y - 60));
+    burstNoteConfetti(x, y);
+    fireworks.burstAt(x, Math.max(90, y - 80));
     emojiRain.spawn(x, y);
     toast.show('Đã ghim lên bảng lưu bút 📌');
     void syncNoteToRemote(note).then((r) => {
@@ -112,77 +157,104 @@ export function Guestbook({ onBack }: { onBack: () => void }) {
 
   return (
     <section className="mx-auto w-full max-w-5xl px-3 pb-20 pt-20 sm:px-6">
-      <div className="fade-up text-center">
-        <p className="font-round text-xs font-bold uppercase tracking-[0.3em] text-blush/85">Bảng lưu bút giấy nhớ 2027</p>
-        <h2 className="mt-2 font-display text-4xl font-semibold italic text-paper sm:text-5xl">Góc nhắn lại cho Khôi 💌</h2>
-      </div>
+      <BlurFade className="text-center">
+        <p className="font-ui text-xs font-medium uppercase tracking-[0.3em] text-blush/80">
+          Bảng lưu bút giấy nhớ 2027
+        </p>
+        <h2 className="mt-2 font-serif text-4xl font-semibold italic text-paper sm:text-5xl">
+          Góc nhắn lại cho Khôi 💌
+        </h2>
+      </BlurFade>
 
-      <div data-no-sky className="cork-board fade-up mt-8 rounded-[28px] p-4 sm:p-8" style={{ animationDelay: '.15s' }}>
-        <div className="grid gap-6 md:grid-cols-2 md:gap-8">
-          <article className="sticky-note cream" style={{ rotate: '-2deg' }}>
-            <span className="pin gold" aria-hidden />
-            <p className="font-round text-xs font-bold uppercase tracking-widest text-[#b45309]">Note của Khôi 📝</p>
-            <p className="mt-3 font-body text-[15px] leading-relaxed text-[#4a2a1a]">{KHOI_NOTE}</p>
-            <p className="mt-3 text-right font-script text-2xl text-[#be185d]">— Khôi 🫶</p>
-          </article>
+      <BlurFade delay={0.14} className="mt-8">
+        <div data-no-sky className="pinboard-luxury overflow-hidden rounded-[28px] p-4 sm:p-8">
+          <PaperGrain opacity={0.045} />
 
-          <form onSubmit={submit} className="sticky-note white" style={{ rotate: '1.5deg' }}>
-            <span className="pin" aria-hidden />
-            <p className="font-round text-xs font-bold uppercase tracking-widest text-[#db2777]">Phương viết ở đây nè ✍️</p>
-            <fieldset className="mt-3">
-              <legend className="font-round text-sm font-semibold text-[#7a1846]">Chọn nhanh 1 cảm xúc:</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {MOODS.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMood(m)}
-                    aria-pressed={mood === m}
-                    className={`mood-chip ${mood === m ? 'active' : ''}`}
-                  >
-                    {m}
-                  </button>
-                ))}
+          <div className="relative z-10 grid gap-6 md:grid-cols-2 md:gap-8">
+            <article className="sticky-note cream overflow-hidden" style={{ rotate: '-1.8deg' }}>
+              <PaperGrain opacity={0.04} />
+              <span className="pin gold" aria-hidden />
+              <div className="relative z-10">
+                <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.22em] text-[#a16207]">
+                  Note của Khôi 📝
+                </p>
+                <p className="mt-3 font-hand text-[16px] leading-[1.8] text-[#4a2e1f]">{KHOI_NOTE}</p>
+                <p className="mt-4 text-right font-script text-3xl font-bold text-[#be185d]">— Khôi 🫶</p>
               </div>
-            </fieldset>
-            <label className="mt-4 block font-round text-sm font-semibold text-[#7a1846]" htmlFor="gb-message">
-              Lời nhắn / lời chúc cho Khôi:
-            </label>
-            <textarea
-              id="gb-message"
-              value={message}
-              onChange={(e) => setMessage(e.target.value.slice(0, MAX_LEN))}
-              rows={4}
-              placeholder="Viết gì cũng được nha, tui đọc hết 🩷"
-              className="mt-2 w-full resize-none rounded-2xl border-2 border-[#f7b6d2] bg-white/90 px-4 py-3 font-body text-[15px] text-[#4a1230] outline-none transition placeholder:text-[#c58aa6] focus:border-magenta focus:ring-4 focus:ring-magenta/15"
-            />
-            <div className="mt-1 text-right font-round text-[11px] text-[#9d4b73]">
-              {message.length}/{MAX_LEN}
-            </div>
-            <button type="submit" className="glow-button mt-2 w-full rounded-full px-6 py-3 font-round text-base font-bold text-white">
-              Dán lên bảng lưu bút 📌
-            </button>
-          </form>
-        </div>
+            </article>
 
-        {notes.length > 0 && (
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {notes.map((n, i) => (
-              <PhuongNote
-                key={n.id}
-                note={n}
-                rotate={[-2.5, 2, -1, 2.8, -1.8][i % 5]}
-                fresh={n.id === freshId}
-                onToast={toast.show}
-                onRemove={() => update(notes.filter((x) => x.id !== n.id))}
-              />
-            ))}
+            <form onSubmit={submit} className="sticky-note white overflow-hidden" style={{ rotate: '1.3deg' }}>
+              <PaperGrain opacity={0.04} />
+              <span className="pin" aria-hidden />
+              <div className="relative z-10">
+                <p className="font-ui text-[11px] font-semibold uppercase tracking-[0.22em] text-[#be185d]">
+                  Phương viết ở đây nè ✍️
+                </p>
+
+                <fieldset className="mt-3">
+                  <legend className="font-ui text-xs font-semibold text-[#7a1846]">Chọn nhanh 1 cảm xúc:</legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {MOODS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setMood(m)}
+                        aria-pressed={mood === m}
+                        className={`mood-chip ${mood === m ? 'active' : ''}`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <label className="mt-4 block font-ui text-xs font-semibold text-[#7a1846]" htmlFor="gb-message">
+                  Lời nhắn / lời chúc cho Khôi:
+                </label>
+                <textarea
+                  id="gb-message"
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value.slice(0, MAX_LEN))}
+                  rows={4}
+                  placeholder="Viết gì cũng được nha, tui đọc hết 🩷"
+                  className="mt-2 w-full resize-none rounded-2xl border border-[#eab4cb] bg-white/95 px-4 py-3 font-hand text-[15.5px] leading-relaxed text-[#461b30] outline-none transition placeholder:text-[#c28ca6] focus:border-[#d9468f] focus:ring-4 focus:ring-[#d9468f]/12"
+                />
+                <div className="mt-1 text-right font-ui text-[11px] text-[#9c637e]">
+                  {message.length}/{MAX_LEN}
+                </div>
+
+                <ShimmerButton type="submit" className="mt-2.5 w-full py-3 text-sm sm:text-base">
+                  <Pin className="h-4 w-4 text-champagne" />
+                  <span>Dán lên bảng lưu bút 📌</span>
+                </ShimmerButton>
+              </div>
+            </form>
           </div>
-        )}
-      </div>
+
+          {notes.length > 0 && (
+            <div className="relative z-10 mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {notes.map((n, i) => (
+                <PhuongNote
+                  key={n.id}
+                  note={n}
+                  rotate={[-2.2, 1.8, -1, 2.4, -1.6][i % 5]}
+                  fresh={n.id === freshId}
+                  onToast={toast.show}
+                  onRemove={() => update(notes.filter((x) => x.id !== n.id))}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </BlurFade>
 
       <div className="mt-8 text-center">
-        <button type="button" data-no-sky onClick={onBack} className="font-round text-sm font-semibold text-champagne underline decoration-dotted underline-offset-4">
+        <button
+          type="button"
+          data-no-sky
+          onClick={onBack}
+          className="font-ui text-sm font-medium text-champagne underline decoration-dotted underline-offset-4 transition hover:text-paper"
+        >
           ↺ Xem lại 5 tấm bưu thiếp
         </button>
       </div>
